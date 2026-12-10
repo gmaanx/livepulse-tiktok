@@ -6,6 +6,7 @@ import {
   Settings,
   Sliders,
   Workflow,
+  X,
 } from 'lucide-react';
 import { api } from './api/client';
 import { EventMonitor } from './components/EventMonitor';
@@ -20,16 +21,36 @@ import type { AppConfig, OverviewSnapshot } from './types';
 type ViewId = 'overview' | 'servos' | 'rules' | 'events' | 'simulation' | 'settings';
 
 const NAV_ITEMS: { id: ViewId; label: string; icon: React.ReactNode }[] = [
-  { id: 'overview', label: 'Overview', icon: <Activity size={14} aria-hidden="true" /> },
-  { id: 'servos', label: '8-Servo Control', icon: <Sliders size={14} aria-hidden="true" /> },
-  { id: 'rules', label: 'Event Mapping', icon: <Workflow size={14} aria-hidden="true" /> },
-  { id: 'events', label: 'Event Monitor', icon: <ListFilter size={14} aria-hidden="true" /> },
-  { id: 'simulation', label: 'Simulation Lab', icon: <FlaskConical size={14} aria-hidden="true" /> },
-  { id: 'settings', label: 'Settings', icon: <Settings size={14} aria-hidden="true" /> },
+  { id: 'overview', label: 'Overview', icon: <Activity size={16} strokeWidth={1.5} aria-hidden="true" /> },
+  { id: 'servos', label: '8-Servo Control', icon: <Sliders size={16} strokeWidth={1.5} aria-hidden="true" /> },
+  { id: 'rules', label: 'Event Mapping', icon: <Workflow size={16} strokeWidth={1.5} aria-hidden="true" /> },
+  { id: 'events', label: 'Event Monitor', icon: <ListFilter size={16} strokeWidth={1.5} aria-hidden="true" /> },
+  { id: 'simulation', label: 'Simulation Lab', icon: <FlaskConical size={16} strokeWidth={1.5} aria-hidden="true" /> },
+  { id: 'settings', label: 'Settings', icon: <Settings size={16} strokeWidth={1.5} aria-hidden="true" /> },
 ];
+
+const formatTikTokState = (state?: string) => {
+  switch (state) {
+    case 'connected':
+      return 'Connected';
+    case 'connecting':
+      return 'Connecting';
+    case 'reconnecting':
+      return 'Reconnecting';
+    case 'offline':
+      return 'Offline';
+    case 'rate_limited':
+      return 'Rate limited';
+    case 'error':
+      return 'Error';
+    default:
+      return 'Idle';
+  }
+};
 
 export default function App() {
   const [view, setView] = useState<ViewId>('overview');
+  const [sidebarOpen, setSidebarOpen] = useState(false);
   const [snapshot, setSnapshot] = useState<OverviewSnapshot | null>(null);
   const [config, setConfig] = useState<AppConfig | null>(null);
   const [wsConnected, setWsConnected] = useState(false);
@@ -54,14 +75,15 @@ export default function App() {
       const snap = await api.getOverview();
       setSnapshot(snap);
     } catch {
-      // Handled via wsConnected banner
+      // Reflected in telemetry rail
     }
   }, []);
 
+  const activeNav = NAV_ITEMS.find((item) => item.id === view) ?? NAV_ITEMS[0];
+
   useEffect(() => {
-    const active = NAV_ITEMS.find((item) => item.id === view);
-    document.title = `${active?.label ?? 'Dashboard'} | LivePulse`;
-  }, [view]);
+    document.title = `${activeNav.label} — LivePulse`;
+  }, [activeNav.label]);
 
   useEffect(() => {
     loadConfig();
@@ -119,9 +141,9 @@ export default function App() {
   const handleEmergencyStop = async () => {
     setBusyStop(true);
     try {
-      const res = await api.emergencyStop('Operator clicked EMERGENCY STOP');
+      const res = await api.emergencyStop('Operator triggered emergency stop');
       notify(
-        `EMERGENCY STOP activated. Cleared ${res.pending_commands_cleared} pending command(s).`,
+        `Emergency stop active — cleared ${res.pending_commands_cleared} pending command(s)`,
         true
       );
       await loadSnapshot();
@@ -136,7 +158,7 @@ export default function App() {
     setBusyStop(true);
     try {
       await api.resetEmergencyStop(true);
-      notify('Emergency stop cleared; safe-position commands submitted.');
+      notify('Emergency stop cleared and safe-position commands submitted');
       await loadSnapshot();
     } catch (err) {
       notify(err instanceof Error ? err.message : 'Reset failed', true);
@@ -151,17 +173,40 @@ export default function App() {
         target_angle: angle,
         movement_duration_ms: durationMs,
       });
-      notify(`Channel ${channel} test command sent (${angle}°, ${durationMs}ms).`);
+      notify(`Channel ${String(channel).padStart(2, '0')} moved to ${angle}° (${durationMs} ms)`);
     } catch (err) {
-      notify(err instanceof Error ? err.message : `Channel ${channel} move rejected`, true);
+      notify(err instanceof Error ? err.message : `Channel ${channel} command rejected`, true);
     }
   };
 
+  const mode = snapshot?.connections.mode ?? 'simulation';
+  const tiktok = snapshot?.connections.tiktok;
+  const device = snapshot?.connections.device;
+
   const isLiveActive =
-    snapshot?.connections.mode === 'live' &&
-    ['connected', 'connecting', 'reconnecting'].includes(
-      snapshot.connections.tiktok.state
-    );
+    mode === 'live' &&
+    ['connected', 'connecting', 'reconnecting'].includes(tiktok?.state ?? '');
+
+  const tiktokToneClass =
+    tiktok?.state === 'connected'
+      ? 'rail-val--ok'
+      : tiktok?.state === 'reconnecting' || tiktok?.state === 'connecting' || tiktok?.state === 'offline'
+        ? 'rail-val--warn'
+        : tiktok?.state === 'error' || tiktok?.state === 'rate_limited'
+          ? 'rail-val--danger'
+          : '';
+
+  const deviceToneClass = device?.connected
+    ? device.simulated
+      ? 'rail-val--warn'
+      : 'rail-val--ok'
+    : 'rail-val--danger';
+
+  const navCounts: Partial<Record<ViewId, number>> = {
+    servos: snapshot?.servos.length ?? 8,
+    rules: config?.rules.length,
+    events: snapshot?.recent_events.length,
+  };
 
   return (
     <div className="app-shell">
@@ -169,118 +214,200 @@ export default function App() {
         Skip to main workspace
       </a>
 
-      <TopBar
-        snapshot={snapshot}
-        wsConnected={wsConnected}
-        onEmergencyStop={handleEmergencyStop}
-        onResetStop={handleResetStop}
-        busyStop={busyStop}
-      />
+      {sidebarOpen ? (
+        <div
+          className="sidebar-backdrop"
+          aria-hidden="true"
+          onClick={() => setSidebarOpen(false)}
+        />
+      ) : null}
 
-      <nav className="nav-bar" aria-label="Workspace views">
-        {NAV_ITEMS.map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            className="nav-tab"
-            aria-current={view === item.id ? 'page' : undefined}
-            onClick={() => setView(item.id)}
-          >
-            {item.icon}
-            <span>{item.label}</span>
-          </button>
-        ))}
-      </nav>
+      <aside className={`sidebar ${sidebarOpen ? 'sidebar--open' : ''}`} aria-label="Console navigation">
+        <div className="sidebar-brand">
+          <span className="brand-mark" aria-hidden="true">
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none">
+              <path
+                d="M1.5 8.5H4.2L6.2 3.5L9.4 12.5L11.6 8.5H14.5"
+                stroke="currentColor"
+                strokeWidth="1.6"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+          </span>
+          <span className="brand-wordmark">LivePulse</span>
+        </div>
 
-      <main id="main-workspace" className="main-content">
-        <h1 className="visually-hidden">LivePulse Real-Time TikTok LIVE to 8-Servo Control Console</h1>
+        <div className="sidebar-nav-wrap">
+          <p className="sidebar-section-label">Console</p>
+          <nav className="sidebar-nav" aria-label="Workspace views">
+            {NAV_ITEMS.map((item) => {
+              const count = navCounts[item.id];
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  className="nav-item"
+                  aria-current={view === item.id ? 'page' : undefined}
+                  onClick={() => {
+                    setView(item.id);
+                    setSidebarOpen(false);
+                  }}
+                >
+                  <span className="nav-item-icon">{item.icon}</span>
+                  <span>{item.label}</span>
+                  {count !== undefined ? <span className="nav-item-count">{count}</span> : null}
+                </button>
+              );
+            })}
+          </nav>
+        </div>
 
-        {banner ? (
-          <div
-            role={banner.isError ? 'alert' : 'status'}
-            aria-live={banner.isError ? 'assertive' : 'polite'}
-            className={`feedback-banner ${
-              banner.isError ? 'feedback-banner--err' : 'feedback-banner--ok'
-            }`}
-            style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}
-          >
-            <span>{banner.text}</span>
-            <button
-              type="button"
-              className="btn btn--sm"
-              onClick={() => setBanner(null)}
-              aria-label="Dismiss notification"
+        <div className="sidebar-telemetry" aria-label="Live hardware status">
+          <div className="rail-row">
+            <span className="rail-key">Mode</span>
+            <span className={`rail-val ${mode === 'live' ? 'rail-val--ok' : 'rail-val--warn'}`}>
+              <span
+                className={`live-dot ${mode === 'live' ? 'live-dot--active' : ''}`}
+                aria-hidden="true"
+              />
+              {mode === 'live' ? 'Live' : 'Simulation'}
+            </span>
+          </div>
+
+          <div className="rail-row">
+            <span className="rail-key">TikTok</span>
+            <span className={`rail-val ${tiktokToneClass}`} title={tiktok?.username ? `@${tiktok.username}` : undefined}>
+              {formatTikTokState(tiktok?.state)}
+            </span>
+          </div>
+
+          <div className="rail-row">
+            <span className="rail-key">Device</span>
+            <span className={`rail-val ${deviceToneClass}`}>
+              {device?.connected
+                ? `${device.simulated ? 'Virtual' : 'Hardware'} · ${device.protocol.toUpperCase()}`
+                : 'Offline'}
+            </span>
+          </div>
+
+          <div className="rail-row">
+            <span className="rail-key">Link RTT</span>
+            <span className="rail-val">
+              {device?.heartbeat_latency_ms != null ? `${device.heartbeat_latency_ms.toFixed(1)} ms` : '—'}
+            </span>
+          </div>
+
+          <div className="rail-row">
+            <span className="rail-key">Telemetry</span>
+            <span className={`rail-val ${wsConnected ? 'rail-val--ok' : 'rail-val--danger'}`}>
+              <span
+                className={`live-dot ${wsConnected ? 'live-dot--active' : ''}`}
+                aria-hidden="true"
+              />
+              {wsConnected ? 'Streaming' : 'Reconnecting'}
+            </span>
+          </div>
+        </div>
+      </aside>
+
+      <div className="workspace-col">
+        <TopBar
+          pageTitle={activeNav.label}
+          snapshot={snapshot}
+          onEmergencyStop={handleEmergencyStop}
+          onResetStop={handleResetStop}
+          onToggleSidebar={() => setSidebarOpen((open) => !open)}
+          busyStop={busyStop}
+        />
+
+        <main id="main-workspace" className="main-content">
+          {banner ? (
+            <div
+              role={banner.isError ? 'alert' : 'status'}
+              aria-live={banner.isError ? 'assertive' : 'polite'}
+              className={`feedback-banner ${
+                banner.isError ? 'feedback-banner--err' : 'feedback-banner--ok'
+              }`}
             >
-              Dismiss
-            </button>
-          </div>
-        ) : null}
+              <span>{banner.text}</span>
+              <button
+                type="button"
+                className="btn btn--ghost btn--sm btn--icon"
+                onClick={() => setBanner(null)}
+                aria-label="Dismiss notification"
+              >
+                <X size={14} strokeWidth={1.5} aria-hidden="true" />
+              </button>
+            </div>
+          ) : null}
 
-        {!snapshot ? (
-          <div className="panel">
-            <p style={{ margin: 0 }}>
-              Connecting to LivePulse backend API at <code>/api/overview</code>...
-            </p>
-          </div>
-        ) : (
-          <>
-            {view === 'overview' ? (
-              <OverviewPanel
-                snapshot={snapshot}
-                onConnectTikTok={async (u) => {
-                  try {
-                    await api.connectTikTok(u);
-                    notify(`Connecting to TikTok LIVE @${u}...`);
+          {!snapshot ? (
+            <div className="panel">
+              <p style={{ margin: 0, color: 'var(--ink-secondary)' }}>
+                Connecting to LivePulse backend at <code>/api/overview</code>
+              </p>
+            </div>
+          ) : (
+            <>
+              {view === 'overview' ? (
+                <OverviewPanel
+                  snapshot={snapshot}
+                  onConnectTikTok={async (u) => {
+                    try {
+                      await api.connectTikTok(u);
+                      notify(`Connecting to TikTok LIVE @${u}`);
+                      await loadSnapshot();
+                    } catch (err) {
+                      notify(err instanceof Error ? err.message : 'Connect failed', true);
+                    }
+                  }}
+                  onDisconnectTikTok={async () => {
+                    await api.disconnectTikTok();
+                    notify('Disconnected from TikTok LIVE and returned to simulation mode');
                     await loadSnapshot();
-                  } catch (err) {
-                    notify(err instanceof Error ? err.message : 'Connect failed', true);
-                  }
-                }}
-                onDisconnectTikTok={async () => {
-                  await api.disconnectTikTok();
-                  notify('Disconnected from TikTok LIVE and returned to Simulation Mode.');
-                  await loadSnapshot();
-                }}
-                onHeartbeat={async () => {
-                  await api.deviceHeartbeat();
-                  await loadSnapshot();
-                  notify('Microcontroller heartbeat requested.');
-                }}
-              />
-            ) : null}
+                  }}
+                  onHeartbeat={async () => {
+                    await api.deviceHeartbeat();
+                    await loadSnapshot();
+                    notify('Microcontroller heartbeat refreshed');
+                  }}
+                />
+              ) : null}
 
-            {view === 'servos' ? (
-              <ServoGrid
-                servos={snapshot.servos}
-                emergencyStopped={snapshot.safety.emergency_stopped}
-                onManualMove={handleManualMove}
-              />
-            ) : null}
+              {view === 'servos' ? (
+                <ServoGrid
+                  servos={snapshot.servos}
+                  emergencyStopped={snapshot.safety.emergency_stopped}
+                  onManualMove={handleManualMove}
+                />
+              ) : null}
 
-            {view === 'rules' && config ? (
-              <RuleManager
-                config={config}
-                onReloadConfig={loadConfig}
-                onNotify={notify}
-              />
-            ) : null}
+              {view === 'rules' && config ? (
+                <RuleManager
+                  config={config}
+                  onReloadConfig={loadConfig}
+                  onNotify={notify}
+                />
+              ) : null}
 
-            {view === 'events' ? <EventMonitor liveEvents={snapshot.recent_events} /> : null}
+              {view === 'events' ? <EventMonitor liveEvents={snapshot.recent_events} /> : null}
 
-            {view === 'simulation' ? (
-              <SimulationLab isLiveActive={Boolean(isLiveActive)} onNotify={notify} />
-            ) : null}
+              {view === 'simulation' ? (
+                <SimulationLab isLiveActive={Boolean(isLiveActive)} onNotify={notify} />
+              ) : null}
 
-            {view === 'settings' && config ? (
-              <SettingsPanel
-                config={config}
-                onSaved={(updated) => setConfig(updated)}
-                onNotify={notify}
-              />
-            ) : null}
-          </>
-        )}
-      </main>
+              {view === 'settings' && config ? (
+                <SettingsPanel
+                  config={config}
+                  onSaved={(updated) => setConfig(updated)}
+                  onNotify={notify}
+                />
+              ) : null}
+            </>
+          )}
+        </main>
+      </div>
     </div>
   );
 }

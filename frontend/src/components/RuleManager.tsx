@@ -18,7 +18,7 @@ interface RuleManagerProps {
 
 const emptyRule = (): Rule => ({
   id: `rule-${Date.now().toString(36)}`,
-  name: 'New Servo Mapping Rule',
+  name: 'New servo mapping',
   description: '',
   is_example: false,
   enabled: true,
@@ -100,8 +100,8 @@ export const RuleManager: React.FC<RuleManagerProps> = ({
       setValidationResult(res.validation);
       setTestOutput(
         res.matched
-          ? `MATCHED (${res.actions.length} servo action(s) planned in ${res.evaluation_latency_ms} ms)`
-          : `NOT MATCHED (${JSON.stringify(res.skipped_reasons)})`
+          ? `Matched — ${res.actions.length} servo action(s) planned in ${res.evaluation_latency_ms} ms`
+          : `Not matched (${JSON.stringify(res.skipped_reasons)})`
       );
     } catch (err) {
       onNotify(err instanceof Error ? err.message : 'Dry-run test failed', true);
@@ -114,7 +114,7 @@ export const RuleManager: React.FC<RuleManagerProps> = ({
     try {
       await api.saveRule(draft);
       await onReloadConfig();
-      onNotify(`Saved rule "${draft.name}" (hot-reloaded without restart).`);
+      onNotify(`Saved rule "${draft.name}" and hot-reloaded`);
       resetForm();
     } catch (err) {
       onNotify(err instanceof Error ? err.message : 'Failed saving rule', true);
@@ -137,7 +137,7 @@ export const RuleManager: React.FC<RuleManagerProps> = ({
       await api.deleteRule(id);
       await onReloadConfig();
       if (editingId === id) resetForm();
-      onNotify(`Deleted rule "${name}".`);
+      onNotify(`Deleted rule "${name}"`);
     } catch (err) {
       onNotify(err instanceof Error ? err.message : 'Failed deleting rule', true);
     }
@@ -172,7 +172,7 @@ export const RuleManager: React.FC<RuleManagerProps> = ({
       const parsed = JSON.parse(await file.text());
       await api.importConfig(parsed);
       await onReloadConfig();
-      onNotify(`Imported configuration from ${file.name}.`);
+      onNotify(`Imported configuration from ${file.name}`);
     } catch (err) {
       onNotify(err instanceof Error ? err.message : 'Invalid JSON configuration file', true);
     } finally {
@@ -184,22 +184,25 @@ export const RuleManager: React.FC<RuleManagerProps> = ({
     <div>
       {hasExamples ? (
         <div className="feedback-banner feedback-banner--warn">
-          <strong>Example Rules Loaded:</strong> Rules marked <code>EXAMPLE</code> are demonstration
-          templates only — not client-confirmed mappings. Edit or delete them before production use.
+          <span>
+            <strong style={{ fontWeight: 500 }}>Example templates active:</strong> rules tagged{' '}
+            <code>Example</code> are demonstration mappings, not confirmed show rules. Edit or remove
+            them before going live.
+          </span>
         </div>
       ) : null}
 
       <section className="panel">
         <div className="panel-header">
           <div>
-            <h2 className="panel-title">Configured Event-to-Servo Rules ({config.rules.length})</h2>
+            <h2 className="panel-title">Event-to-servo rules ({config.rules.length})</h2>
             <p className="panel-subtitle">
-              All changes validate against hardware safety limits and hot-reload immediately without restarting.
+              Validated against hardware safety limits and hot-reloaded without restarting
             </p>
           </div>
           <div className="inline-actions">
             <button type="button" className="btn btn--sm" onClick={handleExport}>
-              <Download size={13} aria-hidden="true" />
+              <Download size={14} strokeWidth={1.5} aria-hidden="true" />
               Export JSON
             </button>
             <button
@@ -207,7 +210,7 @@ export const RuleManager: React.FC<RuleManagerProps> = ({
               className="btn btn--sm"
               onClick={() => fileInputRef.current?.click()}
             >
-              <Upload size={13} aria-hidden="true" />
+              <Upload size={14} strokeWidth={1.5} aria-hidden="true" />
               Import JSON
             </button>
             <input
@@ -219,8 +222,8 @@ export const RuleManager: React.FC<RuleManagerProps> = ({
               onChange={handleImportFile}
             />
             <button type="button" className="btn btn--primary btn--sm" onClick={resetForm}>
-              <Plus size={13} aria-hidden="true" />
-              New Rule
+              <Plus size={14} strokeWidth={1.5} aria-hidden="true" />
+              New rule
             </button>
           </div>
         </div>
@@ -232,83 +235,109 @@ export const RuleManager: React.FC<RuleManagerProps> = ({
             </caption>
             <thead>
               <tr>
-                <th scope="col">Enabled</th>
-                <th scope="col">Name</th>
-                <th scope="col">Event / Match</th>
-                <th scope="col">Policy &amp; Qty</th>
-                <th scope="col">Servo Action(s)</th>
-                <th scope="col">Cooldown</th>
-                <th scope="col">Priority</th>
+                <th scope="col">On</th>
+                <th scope="col">Rule name</th>
+                <th scope="col">Event and match</th>
+                <th scope="col">Policy and qty</th>
+                <th scope="col">Servo action</th>
+                <th scope="col" className="num-col">Cooldown</th>
+                <th scope="col" className="num-col">Priority</th>
                 <th scope="col">Actions</th>
               </tr>
             </thead>
             <tbody>
-              {config.rules.map((r) => (
-                <tr key={r.id}>
-                  <td>
-                    <input
-                      type="checkbox"
-                      checked={r.enabled}
-                      onChange={() => handleToggle(r.id)}
-                      aria-label={`Enable rule ${r.name}`}
-                    />
-                  </td>
-                  <td>
-                    <div style={{ fontWeight: 600 }}>{r.name}</div>
-                    {r.is_example ? <span className="tag tag--sim">EXAMPLE</span> : null}
-                  </td>
-                  <td className="mono">
-                    {r.event_type}
-                    {r.gift_name || r.gift_id
-                      ? ` (${r.gift_name ?? ''}${r.gift_id ? ` #${r.gift_id}` : ''})`
-                      : ''}
-                    {r.comment_contains ? ` ~"${r.comment_contains}"` : ''}
-                  </td>
-                  <td className="mono">
-                    {r.streak_policy} · ≥{r.quantity_threshold}
-                  </td>
-                  <td className="mono">
-                    {r.actions.length > 0
-                      ? r.actions.map((a) => `CH${a.channel}→${a.target_angle}°`).join(', ')
-                      : `CH${r.target_channel}→${r.target_angle}° (${r.movement_duration_ms}ms)`}
-                  </td>
-                  <td className="mono">{r.cooldown_ms} ms</td>
-                  <td className="mono">{r.priority}</td>
-                  <td>
-                    <div className="inline-actions">
-                      <button
-                        type="button"
-                        className="btn btn--sm"
-                        onClick={() => startEdit(r)}
-                        aria-label={`Edit rule ${r.name}`}
-                      >
-                        Edit
-                      </button>
-                      <button
-                        type="button"
-                        className="btn btn--sm"
-                        onClick={() => handleDelete(r.id, r.name)}
-                        aria-label={`Delete rule ${r.name}`}
-                      >
-                        <Trash2 size={12} aria-hidden="true" />
-                      </button>
-                    </div>
+              {config.rules.length === 0 ? (
+                <tr>
+                  <td colSpan={8} className="empty-cell">
+                    No rules configured yet — create a mapping below or import a JSON preset
                   </td>
                 </tr>
-              ))}
+              ) : (
+                config.rules.map((r) => (
+                  <tr key={r.id}>
+                    <td>
+                      <input
+                        type="checkbox"
+                        checked={r.enabled}
+                        onChange={() => handleToggle(r.id)}
+                        aria-label={`Enable rule ${r.name}`}
+                      />
+                    </td>
+                    <td>
+                      <div className="rule-name-cell">
+                        <span>{r.name}</span>
+                        {r.is_example ? <span className="tag tag--sim">Example</span> : null}
+                      </div>
+                    </td>
+                    <td className="mono" style={{ color: 'var(--ink-secondary)' }}>
+                      {r.event_type}
+                      {r.gift_name || r.gift_id
+                        ? ` (${r.gift_name ?? ''}${r.gift_id ? ` #${r.gift_id}` : ''})`
+                        : ''}
+                      {r.comment_contains ? ` ~"${r.comment_contains}"` : ''}
+                    </td>
+                    <td className="mono" style={{ color: 'var(--ink-secondary)' }}>
+                      {r.streak_policy} · ≥{r.quantity_threshold}
+                    </td>
+                    <td>
+                      <div className="servo-action-list">
+                        {r.actions.length > 0 ? (
+                          r.actions.map((a, idx) => (
+                            <span key={idx} className="servo-action-chip">
+                              <span className="ch-keycap">{String(a.channel).padStart(2, '0')}</span>
+                              <span className="mono" style={{ fontSize: 12 }}>
+                                {a.target_angle}°
+                              </span>
+                            </span>
+                          ))
+                        ) : (
+                          <span className="servo-action-chip">
+                            <span className="ch-keycap">{String(r.target_channel).padStart(2, '0')}</span>
+                            <span className="mono" style={{ fontSize: 12 }}>
+                              {r.target_angle}° · {r.movement_duration_ms} ms
+                            </span>
+                          </span>
+                        )}
+                      </div>
+                    </td>
+                    <td className="num-col" style={{ whiteSpace: 'nowrap' }}>{r.cooldown_ms} ms</td>
+                    <td className="num-col">{r.priority}</td>
+                    <td>
+                      <div className="table-actions-cell">
+                        <button
+                          type="button"
+                          className="btn btn--sm"
+                          onClick={() => startEdit(r)}
+                          aria-label={`Edit rule ${r.name}`}
+                        >
+                          Edit
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn--sm btn--icon btn--ghost"
+                          onClick={() => handleDelete(r.id, r.name)}
+                          aria-label={`Delete rule ${r.name}`}
+                        >
+                          <Trash2 size={14} strokeWidth={1.5} aria-hidden="true" />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))
+              )}
             </tbody>
           </table>
         </div>
       </section>
 
-      <section className="panel" style={{ marginTop: 12 }}>
+      <section className="panel" style={{ marginTop: 16 }}>
         <div className="panel-header">
           <div>
             <h2 className="panel-title">
-              {editingId ? `Edit Rule: ${draft.name}` : 'Create Automation Rule'}
+              {editingId ? `Edit rule: ${draft.name}` : 'Create automation rule'}
             </h2>
             <p className="panel-subtitle">
-              Validate against channel safety bounds and dry-run test before saving.
+              Validate against channel safety bounds and run a dry-run check before saving
             </p>
           </div>
         </div>
@@ -319,30 +348,38 @@ export const RuleManager: React.FC<RuleManagerProps> = ({
               validationResult.valid ? 'feedback-banner--ok' : 'feedback-banner--err'
             }`}
           >
-            <strong>{validationResult.valid ? 'Rule Valid' : 'Validation Failed'}</strong>
-            {validationResult.errors.length > 0 ? (
-              <ul style={{ margin: '4px 0 0 18px', padding: 0 }}>
-                {validationResult.errors.map((err, i) => (
-                  <li key={i}>{err}</li>
-                ))}
-              </ul>
-            ) : null}
-            {validationResult.warnings.length > 0 ? (
-              <div style={{ marginTop: 4 }}>Warnings: {validationResult.warnings.join(' | ')}</div>
-            ) : null}
+            <div>
+              <strong style={{ fontWeight: 500 }}>
+                {validationResult.valid ? 'Rule valid' : 'Validation failed'}
+              </strong>
+              {validationResult.errors.length > 0 ? (
+                <ul style={{ margin: '4px 0 0 16px', padding: 0 }}>
+                  {validationResult.errors.map((err, i) => (
+                    <li key={i}>{err}</li>
+                  ))}
+                </ul>
+              ) : null}
+              {validationResult.warnings.length > 0 ? (
+                <div style={{ marginTop: 4, color: 'var(--warn)' }}>
+                  Warnings: {validationResult.warnings.join(' · ')}
+                </div>
+              ) : null}
+            </div>
           </div>
         ) : null}
 
         {testOutput ? (
           <div className="feedback-banner feedback-banner--ok">
-            <strong>Dry-Run Result:</strong> {testOutput}
+            <span>
+              <strong style={{ fontWeight: 500 }}>Dry-run result:</strong> {testOutput}
+            </span>
           </div>
         ) : null}
 
         <form onSubmit={handleSave}>
           <div className="form-grid">
             <div className="field">
-              <label htmlFor="r-name">Rule Name</label>
+              <label htmlFor="r-name">Rule name</label>
               <input
                 id="r-name"
                 type="text"
@@ -353,7 +390,7 @@ export const RuleManager: React.FC<RuleManagerProps> = ({
             </div>
 
             <div className="field">
-              <label htmlFor="r-event">Event Type</label>
+              <label htmlFor="r-event">Event type</label>
               <select
                 id="r-event"
                 value={draft.event_type}
@@ -376,21 +413,21 @@ export const RuleManager: React.FC<RuleManagerProps> = ({
                     type="text"
                     value={draft.gift_id ?? ''}
                     onChange={(e) => setDraft({ ...draft, gift_id: e.target.value || null })}
-                    placeholder="e.g. 5655"
+                    placeholder="5655"
                   />
                 </div>
                 <div className="field">
-                  <label htmlFor="r-gift-name">Gift Name (optional)</label>
+                  <label htmlFor="r-gift-name">Gift name (optional)</label>
                   <input
                     id="r-gift-name"
                     type="text"
                     value={draft.gift_name ?? ''}
                     onChange={(e) => setDraft({ ...draft, gift_name: e.target.value || null })}
-                    placeholder="e.g. Rose"
+                    placeholder="Rose"
                   />
                 </div>
                 <div className="field">
-                  <label htmlFor="r-policy">Gift Streak Policy</label>
+                  <label htmlFor="r-policy">Gift streak policy</label>
                   <select
                     id="r-policy"
                     value={draft.streak_policy}
@@ -398,9 +435,9 @@ export const RuleManager: React.FC<RuleManagerProps> = ({
                       setDraft({ ...draft, streak_policy: e.target.value as StreakPolicy })
                     }
                   >
-                    <option value="on_complete">Trigger once per completed streak</option>
-                    <option value="on_increment">Trigger on each confirmed increment</option>
-                    <option value="on_threshold">Trigger when threshold reached</option>
+                    <option value="on_complete">Once per completed streak</option>
+                    <option value="on_increment">On each confirmed increment</option>
+                    <option value="on_threshold">When threshold is reached</option>
                   </select>
                 </div>
               </>
@@ -408,7 +445,7 @@ export const RuleManager: React.FC<RuleManagerProps> = ({
 
             {draft.event_type === 'comment' ? (
               <div className="field">
-                <label htmlFor="r-comment-match">Comment Contains (optional)</label>
+                <label htmlFor="r-comment-match">Comment contains (optional)</label>
                 <input
                   id="r-comment-match"
                   type="text"
@@ -416,13 +453,13 @@ export const RuleManager: React.FC<RuleManagerProps> = ({
                   onChange={(e) =>
                     setDraft({ ...draft, comment_contains: e.target.value || null })
                   }
-                  placeholder="e.g. !pulse"
+                  placeholder="!pulse"
                 />
               </div>
             ) : null}
 
             <div className="field">
-              <label htmlFor="r-qty">Quantity Threshold</label>
+              <label htmlFor="r-qty">Quantity threshold</label>
               <input
                 id="r-qty"
                 type="number"
@@ -435,7 +472,7 @@ export const RuleManager: React.FC<RuleManagerProps> = ({
             </div>
 
             <div className="field">
-              <label htmlFor="r-ch">Target Servo Channel (1–8)</label>
+              <label htmlFor="r-ch">Target channel (1–8)</label>
               <select
                 id="r-ch"
                 value={draft.target_channel}
@@ -443,14 +480,14 @@ export const RuleManager: React.FC<RuleManagerProps> = ({
               >
                 {[1, 2, 3, 4, 5, 6, 7, 8].map((ch) => (
                   <option key={ch} value={ch}>
-                    Channel {ch}
+                    Channel {String(ch).padStart(2, '0')}
                   </option>
                 ))}
               </select>
             </div>
 
             <div className="field">
-              <label htmlFor="r-angle">Target Angle (°)</label>
+              <label htmlFor="r-angle">Target angle (°)</label>
               <input
                 id="r-angle"
                 type="number"
@@ -462,7 +499,7 @@ export const RuleManager: React.FC<RuleManagerProps> = ({
             </div>
 
             <div className="field">
-              <label htmlFor="r-dur">Movement Duration (ms)</label>
+              <label htmlFor="r-dur">Movement duration (ms)</label>
               <input
                 id="r-dur"
                 type="number"
@@ -476,7 +513,7 @@ export const RuleManager: React.FC<RuleManagerProps> = ({
             </div>
 
             <div className="field">
-              <label htmlFor="r-hold">Hold Duration (ms)</label>
+              <label htmlFor="r-hold">Hold duration (ms)</label>
               <input
                 id="r-hold"
                 type="number"
@@ -488,7 +525,7 @@ export const RuleManager: React.FC<RuleManagerProps> = ({
             </div>
 
             <div className="field">
-              <label htmlFor="r-ret">Return Angle (° — blank for none)</label>
+              <label htmlFor="r-ret">Return angle (blank for none)</label>
               <input
                 id="r-ret"
                 type="number"
@@ -528,28 +565,28 @@ export const RuleManager: React.FC<RuleManagerProps> = ({
             </div>
 
             <div className="field">
-              <label htmlFor="r-enabled">Status</label>
-              <div className="checkbox-row">
+              <label htmlFor="r-enabled">State</label>
+              <label htmlFor="r-enabled" className="checkbox-row">
                 <input
                   id="r-enabled"
                   type="checkbox"
                   checked={draft.enabled}
                   onChange={(e) => setDraft({ ...draft, enabled: e.target.checked })}
                 />
-                <label htmlFor="r-enabled">Rule Enabled</label>
-              </div>
+                <span>Rule enabled</span>
+              </label>
             </div>
           </div>
 
-          <fieldset style={{ marginTop: 12 }}>
-            <legend>Optional Multi-Servo Actions ({draft.actions.length})</legend>
-            <div className="inline-actions" style={{ marginBottom: 8 }}>
+          <fieldset style={{ marginTop: 16 }}>
+            <legend>Optional multi-servo actions ({draft.actions.length})</legend>
+            <div className="inline-actions" style={{ marginBottom: draft.actions.length > 0 ? 12 : 0 }}>
               <span className="field-hint">
-                Leave empty for single-servo action above, or add multiple channels to coordinate multi-servo choreography.
+                Leave empty for the single-servo action above, or add staggered steps across multiple channels
               </span>
               <button type="button" className="btn btn--sm" onClick={addMultiAction}>
-                <Plus size={12} aria-hidden="true" />
-                Add Servo Step
+                <Plus size={14} strokeWidth={1.5} aria-hidden="true" />
+                Add servo step
               </button>
             </div>
             {draft.actions.map((act, idx) => (
@@ -570,7 +607,7 @@ export const RuleManager: React.FC<RuleManagerProps> = ({
                   />
                 </div>
                 <div className="field">
-                  <label htmlFor={`act-ang-${idx}`}>Target °</label>
+                  <label htmlFor={`act-ang-${idx}`}>Target angle (°)</label>
                   <input
                     id={`act-ang-${idx}`}
                     type="number"
@@ -585,7 +622,7 @@ export const RuleManager: React.FC<RuleManagerProps> = ({
                   />
                 </div>
                 <div className="field">
-                  <label htmlFor={`act-dur-${idx}`}>Duration ms</label>
+                  <label htmlFor={`act-dur-${idx}`}>Duration (ms)</label>
                   <input
                     id={`act-dur-${idx}`}
                     type="number"
@@ -600,7 +637,7 @@ export const RuleManager: React.FC<RuleManagerProps> = ({
                   />
                 </div>
                 <div className="field">
-                  <label htmlFor={`act-del-${idx}`}>Stagger Delay ms</label>
+                  <label htmlFor={`act-del-${idx}`}>Stagger delay (ms)</label>
                   <input
                     id={`act-del-${idx}`}
                     type="number"
@@ -634,19 +671,19 @@ export const RuleManager: React.FC<RuleManagerProps> = ({
 
           <div className="inline-actions">
             <button type="button" className="btn" onClick={handleValidate}>
-              <CheckCircle2 size={14} aria-hidden="true" />
-              Validate Rule
+              <CheckCircle2 size={16} strokeWidth={1.5} aria-hidden="true" />
+              Validate rule
             </button>
             <button type="button" className="btn" onClick={handleDryRunTest}>
-              <FlaskConical size={14} aria-hidden="true" />
-              Dry-Run Test
+              <FlaskConical size={16} strokeWidth={1.5} aria-hidden="true" />
+              Dry-run test
             </button>
             <button type="submit" className="btn btn--primary" disabled={saving}>
-              {editingId ? 'Save Updated Rule' : 'Add Rule'}
+              {editingId ? 'Save changes' : 'Add rule'}
             </button>
             {editingId ? (
-              <button type="button" className="btn" onClick={resetForm}>
-                Cancel Edit
+              <button type="button" className="btn btn--ghost" onClick={resetForm}>
+                Cancel edit
               </button>
             ) : null}
           </div>

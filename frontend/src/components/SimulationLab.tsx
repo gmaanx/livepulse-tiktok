@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import {
   Copy,
-  FlaskConical,
   Gift,
   Heart,
   Layers,
@@ -9,7 +8,6 @@ import {
   Share2,
   UserPlus,
   WifiOff,
-  Zap,
 } from 'lucide-react';
 import { api } from '../api/client';
 
@@ -47,7 +45,7 @@ export const SimulationLab: React.FC<SimulationLabProps> = ({ isLiveActive, onNo
     setBusy(true);
     try {
       await fn();
-      onNotify(`[SIM] ${label}`);
+      onNotify(`Simulation — ${label}`);
     } catch (err) {
       onNotify(err instanceof Error ? err.message : `${label} failed`, true);
     } finally {
@@ -61,14 +59,17 @@ export const SimulationLab: React.FC<SimulationLabProps> = ({ isLiveActive, onNo
     <div>
       {isLiveActive ? (
         <div className="feedback-banner feedback-banner--err">
-          <strong>Live Mode Active:</strong> Simulation injection is locked while connected to a live
-          TikTok stream to preserve strict separation between real and simulated events.
+          <span>
+            <strong style={{ fontWeight: 500 }}>Live mode active:</strong> simulation controls are locked
+            while connected to TikTok LIVE to keep live and simulated traffic strictly separated.
+          </span>
         </div>
       ) : (
         <div className="feedback-banner feedback-banner--warn">
-          <strong>Simulation Laboratory:</strong> All events generated below traverse the real backend
-          pipeline and real local network transport to the microcontroller, and are tagged{' '}
-          <code>SIM</code>.
+          <span>
+            <strong style={{ fontWeight: 500 }}>Simulation mode:</strong> generated events pass through
+            the real backend pipeline and local network transport, tagged <code>Sim</code>.
+          </span>
         </div>
       )}
 
@@ -76,21 +77,18 @@ export const SimulationLab: React.FC<SimulationLabProps> = ({ isLiveActive, onNo
         <section className="panel">
           <div className="panel-header">
             <div>
-              <h2 className="panel-title">
-                <FlaskConical size={15} aria-hidden="true" />
-                Event &amp; Gift Streak Generators
-              </h2>
+              <h2 className="panel-title">Event and gift streak generators</h2>
               <p className="panel-subtitle">
-                Exercise single gifts, cumulative gift streaks, duplicates, out-of-order packets, and all interaction types.
+                Test single gifts, cumulative gift streaks, duplicates, out-of-order packets, and viewer interactions
               </p>
             </div>
           </div>
 
           <fieldset>
-            <legend>Gift &amp; Cumulative Streak Simulator</legend>
-            <div className="form-grid" style={{ marginBottom: 10 }}>
+            <legend>Gift and cumulative streak simulator</legend>
+            <div className="form-grid" style={{ marginBottom: 12 }}>
               <div className="field">
-                <label htmlFor="sim-gift">Gift Preset</label>
+                <label htmlFor="sim-gift">Gift preset</label>
                 <select
                   id="sim-gift"
                   value={selectedGiftIdx}
@@ -104,7 +102,7 @@ export const SimulationLab: React.FC<SimulationLabProps> = ({ isLiveActive, onNo
                 </select>
               </div>
               <div className="field">
-                <label htmlFor="sim-streak-n">Cumulative Streak Total</label>
+                <label htmlFor="sim-streak-n">Cumulative streak total</label>
                 <input
                   id="sim-streak-n"
                   type="number"
@@ -115,7 +113,7 @@ export const SimulationLab: React.FC<SimulationLabProps> = ({ isLiveActive, onNo
                 />
               </div>
               <div className="field">
-                <label htmlFor="sim-streak-int">Packet Interval (ms)</label>
+                <label htmlFor="sim-streak-int">Packet interval (ms)</label>
                 <input
                   id="sim-streak-int"
                   type="number"
@@ -127,7 +125,7 @@ export const SimulationLab: React.FC<SimulationLabProps> = ({ isLiveActive, onNo
               </div>
             </div>
 
-            <div className="inline-actions" style={{ marginBottom: 10 }}>
+            <div className="inline-actions" style={{ marginBottom: 12, gap: 16 }}>
               <label className="checkbox-row">
                 <input
                   type="checkbox"
@@ -160,7 +158,7 @@ export const SimulationLab: React.FC<SimulationLabProps> = ({ isLiveActive, onNo
                 className="btn btn--primary"
                 disabled={busy || isLiveActive}
                 onClick={() =>
-                  run(`Sent single gift: ${gift.gift_name}`, () =>
+                  run(`sent single gift (${gift.gift_name})`, () =>
                     api.simEvent({
                       event_type: 'gift',
                       username: 'sim_viewer',
@@ -174,8 +172,8 @@ export const SimulationLab: React.FC<SimulationLabProps> = ({ isLiveActive, onNo
                   )
                 }
               >
-                <Gift size={14} aria-hidden="true" />
-                Single Gift
+                <Gift size={16} strokeWidth={1.5} aria-hidden="true" />
+                Single gift
               </button>
 
               <button
@@ -183,7 +181,7 @@ export const SimulationLab: React.FC<SimulationLabProps> = ({ isLiveActive, onNo
                 className="btn btn--primary"
                 disabled={busy || isLiveActive}
                 onClick={() =>
-                  run(`Emitted ${streakTotal}x ${gift.gift_name} streak`, () =>
+                  run(`emitted ${streakTotal}x ${gift.gift_name} streak`, () =>
                     api.simStreak({
                       username: 'sim_streaker',
                       gift_id: gift.gift_id,
@@ -198,8 +196,8 @@ export const SimulationLab: React.FC<SimulationLabProps> = ({ isLiveActive, onNo
                   )
                 }
               >
-                <Layers size={14} aria-hidden="true" />
-                Run Gift Streak ({streakTotal}x)
+                <Layers size={16} strokeWidth={1.5} aria-hidden="true" />
+                Run gift streak ({streakTotal}x)
               </button>
 
               <button
@@ -207,7 +205,7 @@ export const SimulationLab: React.FC<SimulationLabProps> = ({ isLiveActive, onNo
                 className="btn"
                 disabled={busy || isLiveActive}
                 onClick={() =>
-                  run('Sent 3x duplicate gift copies (only 1 should process)', () =>
+                  run('sent 3 duplicate copies (1 should process)', () =>
                     api.simDuplicate(
                       {
                         event_type: 'gift',
@@ -224,17 +222,17 @@ export const SimulationLab: React.FC<SimulationLabProps> = ({ isLiveActive, onNo
                   )
                 }
               >
-                <Copy size={14} aria-hidden="true" />
-                3x Duplicate Gift
+                <Copy size={16} strokeWidth={1.5} aria-hidden="true" />
+                3x duplicate gift
               </button>
             </div>
           </fieldset>
 
-          <fieldset>
-            <legend>Likes, Comments, Follows, Shares</legend>
-            <div className="form-grid" style={{ marginBottom: 10 }}>
+          <fieldset style={{ marginBottom: 0 }}>
+            <legend>Likes, comments, follows, and shares</legend>
+            <div className="form-grid" style={{ marginBottom: 12 }}>
               <div className="field">
-                <label htmlFor="sim-likes">Like Batch Count</label>
+                <label htmlFor="sim-likes">Like batch count</label>
                 <input
                   id="sim-likes"
                   type="number"
@@ -245,7 +243,7 @@ export const SimulationLab: React.FC<SimulationLabProps> = ({ isLiveActive, onNo
                 />
               </div>
               <div className="field">
-                <label htmlFor="sim-comment">Comment Text</label>
+                <label htmlFor="sim-comment">Comment text</label>
                 <input
                   id="sim-comment"
                   type="text"
@@ -260,20 +258,20 @@ export const SimulationLab: React.FC<SimulationLabProps> = ({ isLiveActive, onNo
                 className="btn"
                 disabled={busy || isLiveActive}
                 onClick={() =>
-                  run(`Sent ${likeCount} likes`, () =>
+                  run(`sent ${likeCount} likes`, () =>
                     api.simEvent({ event_type: 'like', username: 'sim_liker', like_count: likeCount })
                   )
                 }
               >
-                <Heart size={14} aria-hidden="true" />
-                Send Likes ({likeCount})
+                <Heart size={16} strokeWidth={1.5} aria-hidden="true" />
+                Send likes ({likeCount})
               </button>
               <button
                 type="button"
                 className="btn"
                 disabled={busy || isLiveActive}
                 onClick={() =>
-                  run(`Sent comment "${commentText}"`, () =>
+                  run(`sent comment "${commentText}"`, () =>
                     api.simEvent({
                       event_type: 'comment',
                       username: 'sim_chatter',
@@ -282,20 +280,20 @@ export const SimulationLab: React.FC<SimulationLabProps> = ({ isLiveActive, onNo
                   )
                 }
               >
-                <MessageSquare size={14} aria-hidden="true" />
-                Send Comment
+                <MessageSquare size={16} strokeWidth={1.5} aria-hidden="true" />
+                Send comment
               </button>
               <button
                 type="button"
                 className="btn"
                 disabled={busy || isLiveActive}
                 onClick={() =>
-                  run('Sent follow event', () =>
+                  run('sent follow event', () =>
                     api.simEvent({ event_type: 'follow', username: 'sim_follower' })
                   )
                 }
               >
-                <UserPlus size={14} aria-hidden="true" />
+                <UserPlus size={16} strokeWidth={1.5} aria-hidden="true" />
                 Follow
               </button>
               <button
@@ -303,12 +301,12 @@ export const SimulationLab: React.FC<SimulationLabProps> = ({ isLiveActive, onNo
                 className="btn"
                 disabled={busy || isLiveActive}
                 onClick={() =>
-                  run('Sent share event', () =>
+                  run('sent share event', () =>
                     api.simEvent({ event_type: 'share', username: 'sim_sharer' })
                   )
                 }
               >
-                <Share2 size={14} aria-hidden="true" />
+                <Share2 size={16} strokeWidth={1.5} aria-hidden="true" />
                 Share
               </button>
             </div>
@@ -318,21 +316,18 @@ export const SimulationLab: React.FC<SimulationLabProps> = ({ isLiveActive, onNo
         <section className="panel">
           <div className="panel-header">
             <div>
-              <h2 className="panel-title">
-                <Zap size={15} aria-hidden="true" />
-                Concurrency, Bursts &amp; Network Fault Injection
-              </h2>
+              <h2 className="panel-title">Bursts and network fault injection</h2>
               <p className="panel-subtitle">
-                Stress bounded queues and inject real network faults into the standalone Virtual Microcontroller.
+                Stress bounded channel queues and test failure recovery against the Virtual MCU
               </p>
             </div>
           </div>
 
           <fieldset>
-            <legend>Simultaneous &amp; Burst Load Tests</legend>
-            <div className="form-grid" style={{ marginBottom: 10 }}>
+            <legend>Simultaneous and burst load tests</legend>
+            <div className="form-grid" style={{ marginBottom: 12 }}>
               <div className="field">
-                <label htmlFor="sim-burst-n">Burst Event Count</label>
+                <label htmlFor="sim-burst-n">Burst event count</label>
                 <input
                   id="sim-burst-n"
                   type="number"
@@ -343,13 +338,13 @@ export const SimulationLab: React.FC<SimulationLabProps> = ({ isLiveActive, onNo
                 />
               </div>
               <div className="field">
-                <label htmlFor="sim-burst-type">Burst Type</label>
+                <label htmlFor="sim-burst-type">Burst type</label>
                 <select
                   id="sim-burst-type"
                   value={burstType}
                   onChange={(e) => setBurstType(e.target.value)}
                 >
-                  <option value="gift">Mixed Gifts</option>
+                  <option value="gift">Mixed gifts</option>
                   <option value="like">Likes</option>
                   <option value="comment">Comments</option>
                   <option value="follow">Follows</option>
@@ -363,29 +358,29 @@ export const SimulationLab: React.FC<SimulationLabProps> = ({ isLiveActive, onNo
                 className="btn btn--primary"
                 disabled={busy || isLiveActive}
                 onClick={() =>
-                  run('Fired 8 simultaneous multi-channel events', () => api.simSimultaneous())
+                  run('fired 8 simultaneous channel events', () => api.simSimultaneous())
                 }
               >
-                Simultaneous All-Channel Burst
+                Simultaneous 8-channel burst
               </button>
               <button
                 type="button"
                 className="btn"
                 disabled={busy || isLiveActive}
                 onClick={() =>
-                  run(`Fired ${burstCount}-event burst`, () =>
+                  run(`fired ${burstCount}-event burst`, () =>
                     api.simBurst({ count: burstCount, event_type: burstType, duplicate_ratio: 0.1 })
                   )
                 }
               >
-                Fire Burst ({burstCount})
+                Fire burst ({burstCount})
               </button>
             </div>
           </fieldset>
 
-          <fieldset>
-            <legend>Virtual Microcontroller Network Faults</legend>
-            <div className="form-grid" style={{ marginBottom: 10 }}>
+          <fieldset style={{ marginBottom: 0 }}>
+            <legend>Virtual Microcontroller network faults</legend>
+            <div className="form-grid" style={{ marginBottom: 12 }}>
               <div className="field">
                 <label htmlFor="fault-delay">Delayed ACK (ms)</label>
                 <input
@@ -398,7 +393,7 @@ export const SimulationLab: React.FC<SimulationLabProps> = ({ isLiveActive, onNo
                 />
               </div>
               <div className="field">
-                <label htmlFor="fault-loss">Packet Loss (%)</label>
+                <label htmlFor="fault-loss">Packet loss (%)</label>
                 <input
                   id="fault-loss"
                   type="number"
@@ -409,7 +404,7 @@ export const SimulationLab: React.FC<SimulationLabProps> = ({ isLiveActive, onNo
                 />
               </div>
               <div className="field">
-                <label htmlFor="fault-err">Device Error Rate (%)</label>
+                <label htmlFor="fault-err">Device error rate (%)</label>
                 <input
                   id="fault-err"
                   type="number"
@@ -426,12 +421,12 @@ export const SimulationLab: React.FC<SimulationLabProps> = ({ isLiveActive, onNo
                 className="btn btn--danger btn--sm"
                 disabled={busy}
                 onClick={() =>
-                  run('Simulated MCU network disconnect', () =>
+                  run('simulated MCU disconnect', () =>
                     api.simMcuFaults({ disconnect: true })
                   )
                 }
               >
-                <WifiOff size={13} aria-hidden="true" />
+                <WifiOff size={14} strokeWidth={1.5} aria-hidden="true" />
                 Disconnect MCU
               </button>
               <button
@@ -439,19 +434,19 @@ export const SimulationLab: React.FC<SimulationLabProps> = ({ isLiveActive, onNo
                 className="btn btn--sm"
                 disabled={busy}
                 onClick={() =>
-                  run(`Applied ${ackDelayMs}ms ACK delay`, () =>
+                  run(`applied ${ackDelayMs} ms ACK delay`, () =>
                     api.simMcuFaults({ ack_delay_ms: ackDelayMs })
                   )
                 }
               >
-                Inject ACK Delay
+                Apply ACK delay
               </button>
               <button
                 type="button"
                 className="btn btn--sm"
                 disabled={busy}
                 onClick={() =>
-                  run(`Applied ${packetLossPct}% packet loss & ${errorRatePct}% device errors`, () =>
+                  run(`applied ${packetLossPct}% loss and ${errorRatePct}% device errors`, () =>
                     api.simMcuFaults({
                       packet_loss_rate: packetLossPct / 100,
                       error_rate: errorRatePct / 100,
@@ -459,19 +454,19 @@ export const SimulationLab: React.FC<SimulationLabProps> = ({ isLiveActive, onNo
                   )
                 }
               >
-                Inject Loss / Errors
+                Apply loss and errors
               </button>
               <button
                 type="button"
                 className="btn btn--ok btn--sm"
                 disabled={busy}
                 onClick={() =>
-                  run('Recovered Virtual MCU (all faults cleared)', () =>
+                  run('recovered Virtual MCU', () =>
                     api.simMcuFaults({ reset_all: true })
                   )
                 }
               >
-                Recover Virtual MCU
+                Recover MCU
               </button>
             </div>
           </fieldset>

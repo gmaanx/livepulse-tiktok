@@ -74,24 +74,24 @@ export const EventMonitor: React.FC<EventMonitorProps> = ({ liveEvents }) => {
     <section className="panel">
       <div className="panel-header">
         <div>
-          <h2 className="panel-title">Real-Time Event &amp; Command Monitor</h2>
+          <h2 className="panel-title">Event and command log</h2>
           <p className="panel-subtitle">
-            Trace every incoming event from source through streak processing, rule matching, and servo dispatch.
+            Live trace from event ingestion through streak processing, rule matching, and final servo outcome
           </p>
         </div>
         <div className="inline-actions">
-          <div className="checkbox-row">
+          <label htmlFor="ev-live-tail" className="checkbox-row">
             <input
               id="ev-live-tail"
               type="checkbox"
               checked={liveTail}
               onChange={(e) => setLiveTail(e.target.checked)}
             />
-            <label htmlFor="ev-live-tail">Live Memory Tail</label>
-          </div>
+            <span>Live memory tail</span>
+          </label>
           {!liveTail ? (
             <button type="button" className="btn btn--sm" onClick={fetchFiltered} disabled={loading}>
-              <RefreshCw size={13} aria-hidden="true" />
+              <RefreshCw size={14} strokeWidth={1.5} aria-hidden="true" />
               Query SQLite
             </button>
           ) : null}
@@ -101,25 +101,25 @@ export const EventMonitor: React.FC<EventMonitorProps> = ({ liveEvents }) => {
       <search>
         <form
           className="form-grid"
-          style={{ marginBottom: 12 }}
+          style={{ marginBottom: 16 }}
           onSubmit={(e) => {
             e.preventDefault();
             if (!liveTail) fetchFiltered();
           }}
         >
           <div className="field">
-            <label htmlFor="ev-search">Search (user, gift, rule, detail)</label>
+            <label htmlFor="ev-search">Search</label>
             <input
               id="ev-search"
               name="search"
               type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Filter events..."
+              placeholder="Search"
             />
           </div>
           <div className="field">
-            <label htmlFor="ev-type-filter">Event Type</label>
+            <label htmlFor="ev-type-filter">Event type</label>
             <select
               id="ev-type-filter"
               value={eventType}
@@ -137,7 +137,7 @@ export const EventMonitor: React.FC<EventMonitorProps> = ({ liveEvents }) => {
             </select>
           </div>
           <div className="field">
-            <label htmlFor="ev-status-filter">Status</label>
+            <label htmlFor="ev-status-filter">Outcome status</label>
             <select
               id="ev-status-filter"
               value={status}
@@ -161,7 +161,7 @@ export const EventMonitor: React.FC<EventMonitorProps> = ({ liveEvents }) => {
             </select>
           </div>
           <div className="field">
-            <label htmlFor="ev-ch-filter">Target Servo</label>
+            <label htmlFor="ev-ch-filter">Target servo</label>
             <select
               id="ev-ch-filter"
               value={channel}
@@ -170,7 +170,7 @@ export const EventMonitor: React.FC<EventMonitorProps> = ({ liveEvents }) => {
               <option value="">All channels</option>
               {[1, 2, 3, 4, 5, 6, 7, 8].map((ch) => (
                 <option key={ch} value={String(ch)}>
-                  Channel {ch}
+                  Channel {String(ch).padStart(2, '0')}
                 </option>
               ))}
             </select>
@@ -178,8 +178,8 @@ export const EventMonitor: React.FC<EventMonitorProps> = ({ liveEvents }) => {
           {!liveTail ? (
             <div className="field" style={{ justifyContent: 'flex-end' }}>
               <button type="submit" className="btn btn--primary">
-                <Search size={13} aria-hidden="true" />
-                Search History
+                <Search size={16} strokeWidth={1.5} aria-hidden="true" />
+                Search history
               </button>
             </div>
           ) : null}
@@ -189,34 +189,34 @@ export const EventMonitor: React.FC<EventMonitorProps> = ({ liveEvents }) => {
       <div className="table-wrapper" tabIndex={0} role="region" aria-labelledby="events-table-cap">
         <table className="data-table">
           <caption id="events-table-cap">
-            Showing {displayed.length} {liveTail ? 'recent live-buffer' : 'persisted SQLite'} events
+            {displayed.length} {liveTail ? 'live buffer' : 'persisted SQLite'} events
           </caption>
           <thead>
             <tr>
               <th scope="col">Time</th>
-              <th scope="col">Mode</th>
+              <th scope="col">Source</th>
               <th scope="col">Type</th>
               <th scope="col">User</th>
               <th scope="col">Gift</th>
-              <th scope="col">Qty</th>
-              <th scope="col">Matched Rule</th>
-              <th scope="col">Servo</th>
+              <th scope="col" className="num-col">Qty</th>
+              <th scope="col">Matched rule</th>
+              <th scope="col">Channel</th>
               <th scope="col">Status</th>
-              <th scope="col">Latency</th>
+              <th scope="col" className="num-col">Latency</th>
               <th scope="col">Detail</th>
             </tr>
           </thead>
           <tbody>
             {displayed.length === 0 ? (
               <tr>
-                <td colSpan={11} style={{ textAlign: 'center', padding: 20, color: 'var(--ink-muted)' }}>
-                  No events recorded yet. Trigger an interaction in the Simulation Laboratory or connect to a LIVE stream.
+                <td colSpan={11} className="empty-cell">
+                  No events recorded yet — send a test interaction from Simulation Lab or connect a live stream
                 </td>
               </tr>
             ) : (
               displayed.map((ev, idx) => (
                 <tr key={`${ev.event_id}-${ev.command_id ?? idx}`}>
-                  <td className="mono">
+                  <td className="mono" style={{ color: 'var(--ink-secondary)' }}>
                     {new Date(ev.timestamp * 1000).toLocaleTimeString([], {
                       hour12: false,
                       hour: '2-digit',
@@ -226,22 +226,37 @@ export const EventMonitor: React.FC<EventMonitorProps> = ({ liveEvents }) => {
                   </td>
                   <td>
                     <span className={`tag ${ev.source_mode === 'live' ? 'tag--live' : 'tag--sim'}`}>
-                      {ev.source_mode === 'live' ? 'LIVE' : 'SIM'}
+                      {ev.source_mode === 'live' ? 'Live' : 'Sim'}
                     </span>
                   </td>
                   <td className="mono">{ev.event_type}</td>
                   <td>{ev.username || '—'}</td>
                   <td>{ev.gift_name || '—'}</td>
-                  <td className="mono">{ev.quantity}</td>
-                  <td>{ev.matched_rule || '—'}</td>
-                  <td className="mono">{ev.target_channel ? `CH ${ev.target_channel}` : '—'}</td>
+                  <td className="num-col">{ev.quantity}</td>
+                  <td style={{ color: 'var(--ink-secondary)' }}>{ev.matched_rule || '—'}</td>
+                  <td>
+                    {ev.target_channel ? (
+                      <span className="ch-keycap">{String(ev.target_channel).padStart(2, '0')}</span>
+                    ) : (
+                      <span style={{ color: 'var(--ink-muted)' }}>—</span>
+                    )}
+                  </td>
                   <td>
                     <span className={statusTagClass(ev.command_status)}>
                       {ev.command_status || '—'}
                     </span>
                   </td>
-                  <td className="mono">{ev.latency_ms.toFixed(2)} ms</td>
-                  <td style={{ maxWidth: 260, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                  <td className="num-col">{ev.latency_ms.toFixed(2)} ms</td>
+                  <td
+                    style={{
+                      maxWidth: 260,
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      whiteSpace: 'nowrap',
+                      color: 'var(--ink-secondary)',
+                    }}
+                    title={ev.detail || undefined}
+                  >
                     {ev.detail || '—'}
                   </td>
                 </tr>

@@ -51,7 +51,11 @@ export interface ChannelSnapshot {
   commands_dispatched: number;
   commands_acknowledged: number;
   commands_failed: number;
+  commands_execution_unknown?: number;
   commands_dropped: number;
+  commands_replaced?: number;
+  commands_coalesced?: number;
+  commands_cancelled?: number;
 }
 
 export interface EventLogEntry {

@@ -33,7 +33,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({ config, onSaved, o
       await api.createBackup(backupLabel.trim() || 'Manual operator snapshot');
       setBackupLabel('');
       await refreshBackups();
-      onNotify('Saved configuration backup snapshot.');
+      onNotify('Configuration backup saved');
     } catch (err) {
       onNotify(err instanceof Error ? err.message : 'Backup failed', true);
     }
@@ -44,7 +44,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({ config, onSaved, o
       const restored = await api.restoreBackup(id);
       onSaved(restored);
       await refreshBackups();
-      onNotify(`Restored configuration backup #${id} (${label}).`);
+      onNotify(`Restored backup #${id} (${label})`);
     } catch (err) {
       onNotify(err instanceof Error ? err.message : 'Restore failed', true);
     }
@@ -56,7 +56,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({ config, onSaved, o
     try {
       const updated = await api.updateConfig(form);
       onSaved(updated);
-      onNotify('Configuration saved and hot-reloaded.');
+      onNotify('Configuration saved and hot-reloaded');
     } catch (err) {
       onNotify(err instanceof Error ? err.message : 'Failed updating settings', true);
     } finally {
@@ -68,22 +68,22 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({ config, onSaved, o
     <form onSubmit={handleSubmit} className="panel">
       <div className="panel-header">
         <div>
-          <h2 className="panel-title">System Configuration &amp; Hardware Safety Settings</h2>
+          <h2 className="panel-title">System configuration and hardware safety</h2>
           <p className="panel-subtitle">
-            Hot-reloaded immediately upon save. Device endpoints default to localhost for local network safety.
+            Hot-reloaded immediately upon save — device endpoints bind to localhost or private LAN by default
           </p>
         </div>
         <button type="submit" className="btn btn--primary" disabled={saving}>
-          <Save size={14} aria-hidden="true" />
-          Save &amp; Apply Changes
+          <Save size={16} strokeWidth={1.5} aria-hidden="true" />
+          {saving ? 'Saving' : 'Save and apply'}
         </button>
       </div>
 
       <fieldset>
-        <legend>TikTok LIVE Source</legend>
+        <legend>TikTok LIVE source</legend>
         <div className="form-grid">
           <div className="field">
-            <label htmlFor="set-tt-user">Default TikTok Username</label>
+            <label htmlFor="set-tt-user">Default TikTok username</label>
             <input
               id="set-tt-user"
               type="text"
@@ -91,13 +91,14 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({ config, onSaved, o
               onChange={(e) =>
                 setForm({ ...form, tiktok: { ...form.tiktok, username: e.target.value } })
               }
+              placeholder="creator_handle"
               autoCorrect="off"
               autoCapitalize="none"
               spellCheck={false}
             />
           </div>
           <div className="field">
-            <label htmlFor="set-tt-base">Reconnect Base Delay (s)</label>
+            <label htmlFor="set-tt-base">Reconnect base delay (s)</label>
             <input
               id="set-tt-base"
               type="number"
@@ -114,7 +115,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({ config, onSaved, o
             />
           </div>
           <div className="field">
-            <label htmlFor="set-tt-max">Reconnect Max Delay (s)</label>
+            <label htmlFor="set-tt-max">Reconnect max delay (s)</label>
             <input
               id="set-tt-max"
               type="number"
@@ -130,7 +131,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({ config, onSaved, o
             />
           </div>
           <div className="field">
-            <label htmlFor="set-tt-key">EulerStream Sign API Key (optional)</label>
+            <label htmlFor="set-tt-key">EulerStream sign API key (optional)</label>
             <input
               id="set-tt-key"
               type="password"
@@ -144,10 +145,10 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({ config, onSaved, o
       </fieldset>
 
       <fieldset>
-        <legend>Local Network Microcontroller Transport</legend>
-        <div className="inline-actions" style={{ marginBottom: 10 }}>
+        <legend>Local network microcontroller transport</legend>
+        <div className="inline-actions" style={{ marginBottom: 12, gap: 16 }}>
           {(['http', 'websocket', 'mqtt'] as const).map((proto) => (
-            <label key={proto} className="checkbox-row" style={{ marginRight: 12 }}>
+            <label key={proto} className="checkbox-row">
               <input
                 type="radio"
                 name="transport-proto"
@@ -156,14 +157,14 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({ config, onSaved, o
                   setForm({ ...form, transport: { ...form.transport, protocol: proto } })
                 }
               />
-              <span>{proto.toUpperCase()}</span>
+              <span>{proto === 'websocket' ? 'WebSocket' : proto.toUpperCase()}</span>
             </label>
           ))}
         </div>
 
         <div className="form-grid">
           <div className="field">
-            <label htmlFor="set-dev-host">Device Host / IP (HTTP/WS)</label>
+            <label htmlFor="set-dev-host">Device host or IP</label>
             <input
               id="set-dev-host"
               type="text"
@@ -171,10 +172,11 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({ config, onSaved, o
               onChange={(e) =>
                 setForm({ ...form, transport: { ...form.transport, host: e.target.value } })
               }
+              placeholder="127.0.0.1"
             />
           </div>
           <div className="field">
-            <label htmlFor="set-dev-port">Device Port</label>
+            <label htmlFor="set-dev-port">Device port</label>
             <input
               id="set-dev-port"
               type="number"
@@ -187,7 +189,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({ config, onSaved, o
             />
           </div>
           <div className="field">
-            <label htmlFor="set-dev-tok">Device Auth Token</label>
+            <label htmlFor="set-dev-tok">Device auth token</label>
             <input
               id="set-dev-tok"
               type="password"
@@ -198,7 +200,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({ config, onSaved, o
             />
           </div>
           <div className="field">
-            <label htmlFor="set-timeout">Request Timeout (ms)</label>
+            <label htmlFor="set-timeout">Request timeout (ms)</label>
             <input
               id="set-timeout"
               type="number"
@@ -214,7 +216,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({ config, onSaved, o
             />
           </div>
           <div className="field">
-            <label htmlFor="set-hb">Heartbeat Interval (ms)</label>
+            <label htmlFor="set-hb">Heartbeat interval (ms)</label>
             <input
               id="set-hb"
               type="number"
@@ -230,7 +232,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({ config, onSaved, o
             />
           </div>
           <div className="field">
-            <label htmlFor="set-retries">Max Bounded Retries</label>
+            <label htmlFor="set-retries">Max bounded retries</label>
             <input
               id="set-retries"
               type="number"
@@ -247,7 +249,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({ config, onSaved, o
           </div>
         </div>
 
-        <div className="checkbox-row" style={{ marginTop: 8 }}>
+        <label htmlFor="set-idemp" className="checkbox-row" style={{ marginTop: 12 }}>
           <input
             id="set-idemp"
             type="checkbox"
@@ -259,15 +261,15 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({ config, onSaved, o
               })
             }
           />
-          <label htmlFor="set-idemp">
-            Device supports command_id idempotency (ONLY enable retries when firmware deduplicates command IDs)
-          </label>
-        </div>
+          <span>
+            Device supports command_id idempotency (enable retries only when firmware deduplicates command IDs)
+          </span>
+        </label>
 
         {form.transport.protocol === 'mqtt' ? (
-          <div className="form-grid" style={{ marginTop: 10 }}>
+          <div className="form-grid" style={{ marginTop: 12 }}>
             <div className="field">
-              <label htmlFor="set-mqtt-host">MQTT Broker Host</label>
+              <label htmlFor="set-mqtt-host">MQTT broker host</label>
               <input
                 id="set-mqtt-host"
                 type="text"
@@ -281,7 +283,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({ config, onSaved, o
               />
             </div>
             <div className="field">
-              <label htmlFor="set-mqtt-port">MQTT Broker Port</label>
+              <label htmlFor="set-mqtt-port">MQTT broker port</label>
               <input
                 id="set-mqtt-port"
                 type="number"
@@ -295,7 +297,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({ config, onSaved, o
               />
             </div>
             <div className="field">
-              <label htmlFor="set-mqtt-pref">MQTT Topic Prefix</label>
+              <label htmlFor="set-mqtt-pref">MQTT topic prefix</label>
               <input
                 id="set-mqtt-pref"
                 type="text"
@@ -313,10 +315,10 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({ config, onSaved, o
       </fieldset>
 
       <fieldset>
-        <legend>Hardware Safety Limits &amp; Power Budget</legend>
+        <legend>Hardware safety limits and power budget</legend>
         <div className="form-grid">
           <div className="field">
-            <label htmlFor="set-gmin">Global Min Angle (°)</label>
+            <label htmlFor="set-gmin">Global min angle (°)</label>
             <input
               id="set-gmin"
               type="number"
@@ -332,7 +334,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({ config, onSaved, o
             />
           </div>
           <div className="field">
-            <label htmlFor="set-gmax">Global Max Angle (°)</label>
+            <label htmlFor="set-gmax">Global max angle (°)</label>
             <input
               id="set-gmax"
               type="number"
@@ -348,7 +350,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({ config, onSaved, o
             />
           </div>
           <div className="field">
-            <label htmlFor="set-simul">Max Simultaneous Servos (1–8)</label>
+            <label htmlFor="set-simul">Max simultaneous servos (1–8)</label>
             <input
               id="set-simul"
               type="number"
@@ -367,7 +369,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({ config, onSaved, o
             />
           </div>
           <div className="field">
-            <label htmlFor="set-pwr">Power Budget Cap (mA)</label>
+            <label htmlFor="set-pwr">Power budget cap (mA)</label>
             <input
               id="set-pwr"
               type="number"
@@ -383,7 +385,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({ config, onSaved, o
             />
           </div>
           <div className="field">
-            <label htmlFor="set-ttl">Stale Command TTL (ms)</label>
+            <label htmlFor="set-ttl">Stale command TTL (ms)</label>
             <input
               id="set-ttl"
               type="number"
@@ -399,7 +401,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({ config, onSaved, o
             />
           </div>
           <div className="field">
-            <label htmlFor="set-streak-exp">Streak Expiration (s)</label>
+            <label htmlFor="set-streak-exp">Streak expiration (s)</label>
             <input
               id="set-streak-exp"
               type="number"
@@ -419,7 +421,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({ config, onSaved, o
       </fieldset>
 
       <fieldset>
-        <legend>Per-Channel Servo Limits &amp; Queue Policies (CH 1 – CH 8)</legend>
+        <legend>Per-channel servo limits and queue policies</legend>
         <div className="table-wrapper" tabIndex={0} role="region" aria-labelledby="ch-cfg-cap">
           <table className="data-table">
             <caption id="ch-cfg-cap" className="visually-hidden">
@@ -427,22 +429,22 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({ config, onSaved, o
             </caption>
             <thead>
               <tr>
-                <th scope="col">CH</th>
+                <th scope="col">Channel</th>
                 <th scope="col">Label</th>
-                <th scope="col">Min °</th>
-                <th scope="col">Max °</th>
-                <th scope="col">Safe °</th>
-                <th scope="col">Cooldown ms</th>
-                <th scope="col">Max Queue</th>
-                <th scope="col">Queue Policy</th>
+                <th scope="col">Min (°)</th>
+                <th scope="col">Max (°)</th>
+                <th scope="col">Safe (°)</th>
+                <th scope="col">Cooldown (ms)</th>
+                <th scope="col">Max queue</th>
+                <th scope="col">Queue policy</th>
                 <th scope="col">Est. mA</th>
               </tr>
             </thead>
             <tbody>
               {form.servos.map((s, idx) => (
                 <tr key={s.channel}>
-                  <td className="mono" style={{ fontWeight: 700 }}>
-                    CH {s.channel}
+                  <td>
+                    <span className="ch-keycap">{String(s.channel).padStart(2, '0')}</span>
                   </td>
                   <td>
                     <input
@@ -454,65 +456,70 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({ config, onSaved, o
                         next[idx] = { ...s, label: e.target.value };
                         setForm({ ...form, servos: next });
                       }}
-                      style={{ width: 170 }}
+                      style={{ width: 184 }}
                     />
                   </td>
                   <td>
                     <input
                       aria-label={`Channel ${s.channel} min angle`}
                       type="number"
+                      className="mono"
                       value={s.min_angle}
                       onChange={(e) => {
                         const next = [...form.servos];
                         next[idx] = { ...s, min_angle: Number(e.target.value) };
                         setForm({ ...form, servos: next });
                       }}
-                      style={{ width: 64 }}
+                      style={{ width: 68 }}
                     />
                   </td>
                   <td>
                     <input
                       aria-label={`Channel ${s.channel} max angle`}
                       type="number"
+                      className="mono"
                       value={s.max_angle}
                       onChange={(e) => {
                         const next = [...form.servos];
                         next[idx] = { ...s, max_angle: Number(e.target.value) };
                         setForm({ ...form, servos: next });
                       }}
-                      style={{ width: 64 }}
+                      style={{ width: 68 }}
                     />
                   </td>
                   <td>
                     <input
                       aria-label={`Channel ${s.channel} safe angle`}
                       type="number"
+                      className="mono"
                       value={s.safe_angle}
                       onChange={(e) => {
                         const next = [...form.servos];
                         next[idx] = { ...s, safe_angle: Number(e.target.value) };
                         setForm({ ...form, servos: next });
                       }}
-                      style={{ width: 64 }}
+                      style={{ width: 68 }}
                     />
                   </td>
                   <td>
                     <input
                       aria-label={`Channel ${s.channel} cooldown ms`}
                       type="number"
+                      className="mono"
                       value={s.cooldown_ms}
                       onChange={(e) => {
                         const next = [...form.servos];
                         next[idx] = { ...s, cooldown_ms: Number(e.target.value) };
                         setForm({ ...form, servos: next });
                       }}
-                      style={{ width: 72 }}
+                      style={{ width: 76 }}
                     />
                   </td>
                   <td>
                     <input
                       aria-label={`Channel ${s.channel} max queue size`}
                       type="number"
+                      className="mono"
                       min={1}
                       max={256}
                       value={s.max_queue_size}
@@ -521,7 +528,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({ config, onSaved, o
                         next[idx] = { ...s, max_queue_size: Number(e.target.value) };
                         setForm({ ...form, servos: next });
                       }}
-                      style={{ width: 62 }}
+                      style={{ width: 68 }}
                     />
                   </td>
                   <td>
@@ -544,6 +551,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({ config, onSaved, o
                     <input
                       aria-label={`Channel ${s.channel} estimated current mA`}
                       type="number"
+                      className="mono"
                       min={50}
                       max={5000}
                       value={s.estimated_current_ma}
@@ -552,7 +560,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({ config, onSaved, o
                         next[idx] = { ...s, estimated_current_ma: Number(e.target.value) };
                         setForm({ ...form, servos: next });
                       }}
-                      style={{ width: 70 }}
+                      style={{ width: 76 }}
                     />
                   </td>
                 </tr>
@@ -563,31 +571,32 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({ config, onSaved, o
       </fieldset>
 
       <fieldset style={{ marginBottom: 0 }}>
-        <legend>Configuration Backups &amp; Restore ({backups.length})</legend>
-        <div className="inline-actions" style={{ marginBottom: 8 }}>
+        <legend>Configuration backups and restore ({backups.length})</legend>
+        <div className="inline-actions" style={{ marginBottom: 12 }}>
           <input
             type="text"
+            className="input input--compact"
             aria-label="Backup label"
             value={backupLabel}
             onChange={(e) => setBackupLabel(e.target.value)}
-            placeholder="Backup label (e.g. Before live show)"
-            style={{ minWidth: 240, padding: '5px 8px', border: '1px solid var(--border-strong)', borderRadius: 4 }}
+            placeholder="Before live show"
+            style={{ minWidth: 240 }}
           />
           <button type="button" className="btn btn--sm" onClick={handleCreateBackup}>
-            Create Backup Snapshot
+            Create backup
           </button>
           <span className="field-hint">
-            Automatic backups are also saved before every settings save or JSON import.
+            Automatic snapshots are also recorded before every save or JSON import
           </span>
         </div>
         {backups.length > 0 ? (
-          <div className="table-wrapper" style={{ maxBlockSize: 180 }} tabIndex={0} role="region" aria-label="Configuration backups">
+          <div className="table-wrapper" style={{ maxBlockSize: 200 }} tabIndex={0} role="region" aria-label="Configuration backups">
             <table className="data-table">
               <thead>
                 <tr>
                   <th scope="col">ID</th>
                   <th scope="col">Label</th>
-                  <th scope="col">Saved At</th>
+                  <th scope="col">Saved at</th>
                   <th scope="col">Action</th>
                 </tr>
               </thead>
@@ -596,14 +605,16 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({ config, onSaved, o
                   <tr key={b.id}>
                     <td className="mono">#{b.id}</td>
                     <td>{b.label}</td>
-                    <td className="mono">{new Date(b.created_at * 1000).toLocaleString()}</td>
+                    <td className="mono" style={{ color: 'var(--ink-secondary)' }}>
+                      {new Date(b.created_at * 1000).toLocaleString()}
+                    </td>
                     <td>
                       <button
                         type="button"
                         className="btn btn--sm"
                         onClick={() => handleRestore(b.id, b.label)}
                       >
-                        <ArchiveRestore size={12} aria-hidden="true" />
+                        <ArchiveRestore size={14} strokeWidth={1.5} aria-hidden="true" />
                         Restore
                       </button>
                     </td>
@@ -613,7 +624,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({ config, onSaved, o
             </table>
           </div>
         ) : (
-          <span className="field-hint">No backups stored yet.</span>
+          <span className="field-hint">No backups stored yet</span>
         )}
       </fieldset>
     </form>
