@@ -1,0 +1,41 @@
+services:
+  virtual-mcu:
+    build:
+      context: .
+      dockerfile: Dockerfile.simulator
+    environment:
+      - SIMULATOR_HTTP_HOST=0.0.0.0
+      - SIMULATOR_HTTP_PORT=9001
+      - SIMULATOR_AUTH_TOKEN=livepulse-local-dev-token
+      - SIMULATOR_MQTT_ENABLED=true
+      - SIMULATOR_MQTT_HOST=mosquitto
+      - SIMULATOR_MQTT_PORT=1883
+    ports:
+      - "127.0.0.1:9001:9001"
+    depends_on:
+      - mosquitto
+
+  mosquitto:
+    image: eclipse-mosquitto:2
+    volumes:
+      - ./configs/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+    ports:
+      - "127.0.0.1:1883:1883"
+
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+    environment:
+      - LIVEPULSE_HOST=0.0.0.0
+      - LIVEPULSE_PORT=8000
+      - LIVEPULSE_CONFIG_PATH=/app/configs/example_config.json
+    volumes:
+      - ./data:/app/data
+      - ./logs:/app/logs
+      - ./configs:/app/configs
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      - virtual-mcu
+      - mosquitto

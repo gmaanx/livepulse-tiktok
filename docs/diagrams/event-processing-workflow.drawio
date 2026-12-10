@@ -1,0 +1,71 @@
+<mxfile host="app.diagrams.net" modified="2026-12-10T07:20:00.000Z" agent="LivePulse Engineering" version="24.7.17">
+  <diagram id="livepulse-event-workflow" name="Event Processing Workflow">
+    <mxGraphModel dx="1420" dy="860" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1360" pageHeight="860" math="0" shadow="0">
+      <root>
+        <mxCell id="0"/>
+        <mxCell id="1" parent="0"/>
+
+        <mxCell id="wf-title" value="LivePulse — Event Processing &amp; Gift Streak Workflow" style="text;html=1;align=left;verticalAlign=middle;fontFamily=IBM Plex Sans;fontSize=20;fontStyle=1;fontColor=#111827;" vertex="1" parent="1">
+          <mxGeometry x="40" y="20" width="640" height="32" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="s1" value="1. Raw Event Received&#xa;(TikTok LIVE or Simulation Lab)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ebf3ff;strokeColor=#0f5cc0;strokeWidth=1.5;fontFamily=IBM Plex Sans;fontSize=12;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="40" y="90" width="210" height="60" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="s2" value="2. EventNormalizer&#xa;Validate fields &amp; normalize&#xa;gift_id / gift_name / dedup_key" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#475569;strokeWidth=1.5;fontFamily=IBM Plex Sans;fontSize=11;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="300" y="90" width="220" height="60" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="d1" value="TTL Dedup&#xa;Seen Key?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fef4e6;strokeColor=#a65107;strokeWidth=1.5;fontFamily=IBM Plex Sans;fontSize=11;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="575" y="75" width="120" height="90" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="drop-dup" value="Drop as Duplicate&#xa;Log &amp; Increment Counter" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f1f5f9;strokeColor=#94a3b8;fontFamily=IBM Plex Sans;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="760" y="92" width="180" height="56" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="d2" value="Streakable&#xa;Gift?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#ebf3ff;strokeColor=#0f5cc0;strokeWidth=1.5;fontFamily=IBM Plex Sans;fontSize=11;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="575" y="210" width="120" height="90" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="s-streak" value="3. GiftStreakProcessor&#xa;Key = (user_id, gift_id, streak_id)&#xa;• Check Completed Tombstones&#xa;• If repeat_count &lt; max_seen → Drop OOO&#xa;• delta = repeat_count - max_seen&#xa;• Emit eligible policies:&#xa;  on_increment | on_threshold | on_complete&#xa;• Background Sweep expires silent streaks" style="rounded=1;whiteSpace=wrap;html=1;align=left;spacingLeft=10;fillColor=#ebf3ff;strokeColor=#0f5cc0;strokeWidth=1.5;fontFamily=IBM Plex Sans;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="760" y="190" width="310" height="130" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="s-rules" value="4. Indexed RuleEngine (O(1))&#xa;• Match event_type / gift_id / gift_name&#xa;• Check streak_policy &amp; quantity_threshold&#xa;• Latch on_threshold once per streak&#xa;• Enforce per-rule cooldown &amp; priority&#xa;• Plan single or multi-servo actions" style="rounded=1;whiteSpace=wrap;html=1;align=left;spacingLeft=10;fillColor=#ffffff;strokeColor=#475569;strokeWidth=1.5;fontFamily=IBM Plex Sans;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="455" y="370" width="360" height="110" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="s-safety" value="5. SafetyController Admission&#xa;• Emergency Stop Gate&#xa;• Stale TTL &amp; Pre-Reconnect Check&#xa;• Global &amp; Per-Channel Angle/Duration Bounds&#xa;• Per-Servo Cooldown &amp; Rate Caps" style="rounded=1;whiteSpace=wrap;html=1;align=left;spacingLeft=10;fillColor=#fdecec;strokeColor=#c81e1e;strokeWidth=1.5;fontFamily=IBM Plex Sans;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="455" y="520" width="360" height="96" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="s-reject" value="Reject / Expire&#xa;Update Metrics &amp; SQLite Audit" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fdecec;strokeColor=#c81e1e;fontFamily=IBM Plex Sans;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="880" y="540" width="200" height="56" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="s-queue" value="6. Independent Channel Queue (CH 1..8)&#xa;Apply Policy (FIFO / Drop Newest / Replace / Coalesce)&#xa;Acquire Simultaneous Motion &amp; Power Budget Slot" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e8f7ef;strokeColor=#0f7a4c;strokeWidth=1.5;fontFamily=IBM Plex Sans;fontSize=11;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="455" y="655" width="360" height="72" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="s-dispatch" value="7. Transport Dispatch &amp; ACK&#xa;Send Command over HTTP / WS / MQTT&#xa;Update Feedback Level · Optional Hold + Return" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#111827;strokeColor=#111827;fontFamily=IBM Plex Sans;fontSize=11;fontStyle=1;fontColor=#f9fafb;" vertex="1" parent="1">
+          <mxGeometry x="880" y="655" width="310" height="72" as="geometry"/>
+        </mxCell>
+
+        <!-- Edges -->
+        <mxCell id="we1" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#334155;strokeWidth=1.5;" edge="1" source="s1" target="s2" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="we2" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#334155;strokeWidth=1.5;" edge="1" source="s2" target="d1" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="we3" value="YES" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#a65107;strokeWidth=1.5;fontFamily=IBM Plex Mono;fontSize=10;" edge="1" source="d1" target="drop-dup" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="we4" value="NO" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#0f7a4c;strokeWidth=1.5;fontFamily=IBM Plex Mono;fontSize=10;" edge="1" source="d1" target="d2" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="we5" value="YES" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#0f5cc0;strokeWidth=1.5;fontFamily=IBM Plex Mono;fontSize=10;" edge="1" source="d2" target="s-streak" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="we6" value="NO (Non-Streak / Like / Comment / Follow / Share)" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#475569;strokeWidth=1.5;fontFamily=IBM Plex Mono;fontSize=10;" edge="1" source="d2" target="s-rules" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="we7" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#0f5cc0;strokeWidth=1.5;" edge="1" source="s-streak" target="s-rules" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="we8" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#c81e1e;strokeWidth=1.5;" edge="1" source="s-rules" target="s-safety" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="we9" value="DENIED" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#c81e1e;strokeWidth=1.5;fontFamily=IBM Plex Mono;fontSize=10;" edge="1" source="s-safety" target="s-reject" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="we10" value="ALLOWED" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#0f7a4c;strokeWidth=1.5;fontFamily=IBM Plex Mono;fontSize=10;" edge="1" source="s-safety" target="s-queue" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="we11" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#111827;strokeWidth=1.5;" edge="1" source="s-queue" target="s-dispatch" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

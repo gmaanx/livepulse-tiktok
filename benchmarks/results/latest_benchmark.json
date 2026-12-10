@@ -1,0 +1,550 @@
+{
+  "generated_at_utc": "2026-12-10T07:19:10.536351+00:00",
+  "environment": {
+    "python": "3.12.0",
+    "os": "Windows 11",
+    "cpu_count_logical": 12
+  },
+  "disclaimer": "All benchmark metrics were measured on local simulated workloads. They measure LivePulse software processing and localhost network loop latency, NOT live TikTok network propagation or physical mechanical servo travel time.",
+  "workloads": [
+    {
+      "label": "http_steady_100",
+      "transport_mode": "real_localhost_http_to_virtual_mcu",
+      "event_count": 100,
+      "pace_ms": 10.0,
+      "ingest_elapsed_s": 0.3212,
+      "total_elapsed_s": 0.3413,
+      "ingest_throughput_eps": 311.3,
+      "rss_start_mb": 90.38,
+      "rss_end_mb": 91.64,
+      "rss_delta_mb": 1.26,
+      "cpu_percent_sampled": 104.5,
+      "counters": {
+        "events_received": 100,
+        "events_deduplicated": 0,
+        "events_matched": 100,
+        "events_dropped": 0,
+        "commands_created": 125,
+        "commands_dispatched": 123,
+        "commands_acknowledged": 123,
+        "commands_failed": 0,
+        "commands_rejected": 0,
+        "commands_expired": 0,
+        "current_queue_depth": 0,
+        "peak_queue_depth": 5
+      },
+      "latencies": {
+        "normalization": {
+          "count": 100,
+          "p50_ms": 0.043,
+          "p95_ms": 0.062,
+          "p99_ms": 0.123,
+          "avg_ms": 0.047,
+          "max_ms": 0.165
+        },
+        "rule_evaluation": {
+          "count": 100,
+          "p50_ms": 0.013,
+          "p95_ms": 0.019,
+          "p99_ms": 0.022,
+          "avg_ms": 0.013,
+          "max_ms": 0.023
+        },
+        "queue_wait": {
+          "count": 123,
+          "p50_ms": 4.491,
+          "p95_ms": 19.385,
+          "p99_ms": 25.469,
+          "avg_ms": 6.411,
+          "max_ms": 29.471
+        },
+        "command_dispatch": {
+          "count": 123,
+          "p50_ms": 11.913,
+          "p95_ms": 22.399,
+          "p99_ms": 30.727,
+          "avg_ms": 13.149,
+          "max_ms": 34.514
+        },
+        "acknowledgement": {
+          "count": 123,
+          "p50_ms": 11.884,
+          "p95_ms": 22.363,
+          "p99_ms": 30.695,
+          "avg_ms": 13.114,
+          "max_ms": 34.485
+        },
+        "end_to_end_software": {
+          "count": 123,
+          "p50_ms": 17.78,
+          "p95_ms": 33.9,
+          "p99_ms": 41.396,
+          "avg_ms": 19.708,
+          "max_ms": 43.606
+        }
+      }
+    },
+    {
+      "label": "ws_steady_100",
+      "transport_mode": "real_localhost_websocket_to_virtual_mcu",
+      "event_count": 100,
+      "pace_ms": 10.0,
+      "ingest_elapsed_s": 0.0812,
+      "total_elapsed_s": 0.0818,
+      "ingest_throughput_eps": 1231.5,
+      "rss_start_mb": 92.02,
+      "rss_end_mb": 92.38,
+      "rss_delta_mb": 0.36,
+      "cpu_percent_sampled": 120.2,
+      "counters": {
+        "events_received": 100,
+        "events_deduplicated": 0,
+        "events_matched": 100,
+        "events_dropped": 0,
+        "commands_created": 125,
+        "commands_dispatched": 125,
+        "commands_acknowledged": 125,
+        "commands_failed": 0,
+        "commands_rejected": 0,
+        "commands_expired": 0,
+        "current_queue_depth": 0,
+        "peak_queue_depth": 3
+      },
+      "latencies": {
+        "normalization": {
+          "count": 100,
+          "p50_ms": 0.034,
+          "p95_ms": 0.05,
+          "p99_ms": 0.063,
+          "avg_ms": 0.036,
+          "max_ms": 0.108
+        },
+        "rule_evaluation": {
+          "count": 100,
+          "p50_ms": 0.01,
+          "p95_ms": 0.017,
+          "p99_ms": 0.023,
+          "avg_ms": 0.011,
+          "max_ms": 0.025
+        },
+        "queue_wait": {
+          "count": 125,
+          "p50_ms": 0.16,
+          "p95_ms": 0.457,
+          "p99_ms": 10.422,
+          "avg_ms": 0.497,
+          "max_ms": 10.707
+        },
+        "command_dispatch": {
+          "count": 125,
+          "p50_ms": 1.686,
+          "p95_ms": 10.828,
+          "p99_ms": 13.004,
+          "avg_ms": 2.44,
+          "max_ms": 13.03
+        },
+        "acknowledgement": {
+          "count": 125,
+          "p50_ms": 1.662,
+          "p95_ms": 10.813,
+          "p99_ms": 12.97,
+          "avg_ms": 2.424,
+          "max_ms": 13.009
+        },
+        "end_to_end_software": {
+          "count": 125,
+          "p50_ms": 2.023,
+          "p95_ms": 11.81,
+          "p99_ms": 13.445,
+          "avg_ms": 3.06,
+          "max_ms": 13.664
+        }
+      }
+    },
+    {
+      "label": "http_burst_100",
+      "transport_mode": "real_localhost_http_to_virtual_mcu",
+      "event_count": 100,
+      "pace_ms": 0.0,
+      "ingest_elapsed_s": 0.0154,
+      "total_elapsed_s": 0.2176,
+      "ingest_throughput_eps": 6503.5,
+      "rss_start_mb": 92.96,
+      "rss_end_mb": 94.11,
+      "rss_delta_mb": 1.15,
+      "cpu_percent_sampled": 107.0,
+      "counters": {
+        "events_received": 100,
+        "events_deduplicated": 0,
+        "events_matched": 100,
+        "events_dropped": 0,
+        "commands_created": 125,
+        "commands_dispatched": 79,
+        "commands_acknowledged": 79,
+        "commands_failed": 0,
+        "commands_rejected": 0,
+        "commands_expired": 0,
+        "current_queue_depth": 0,
+        "peak_queue_depth": 74
+      },
+      "latencies": {
+        "normalization": {
+          "count": 100,
+          "p50_ms": 0.02,
+          "p95_ms": 0.043,
+          "p99_ms": 0.106,
+          "avg_ms": 0.026,
+          "max_ms": 0.147
+        },
+        "rule_evaluation": {
+          "count": 100,
+          "p50_ms": 0.007,
+          "p95_ms": 0.012,
+          "p99_ms": 0.015,
+          "avg_ms": 0.009,
+          "max_ms": 0.135
+        },
+        "queue_wait": {
+          "count": 79,
+          "p50_ms": 113.457,
+          "p95_ms": 192.449,
+          "p99_ms": 198.886,
+          "avg_ms": 109.792,
+          "max_ms": 198.886
+        },
+        "command_dispatch": {
+          "count": 79,
+          "p50_ms": 7.426,
+          "p95_ms": 28.373,
+          "p99_ms": 32.591,
+          "avg_ms": 9.011,
+          "max_ms": 32.591
+        },
+        "acknowledgement": {
+          "count": 79,
+          "p50_ms": 7.385,
+          "p95_ms": 28.329,
+          "p99_ms": 32.56,
+          "avg_ms": 8.976,
+          "max_ms": 32.56
+        },
+        "end_to_end_software": {
+          "count": 79,
+          "p50_ms": 121.15,
+          "p95_ms": 197.56,
+          "p99_ms": 202.311,
+          "avg_ms": 118.912,
+          "max_ms": 202.311
+        }
+      }
+    },
+    {
+      "label": "http_burst_1000",
+      "transport_mode": "real_localhost_http_to_virtual_mcu",
+      "event_count": 1000,
+      "pace_ms": 0.0,
+      "ingest_elapsed_s": 0.1594,
+      "total_elapsed_s": 0.3862,
+      "ingest_throughput_eps": 6273.6,
+      "rss_start_mb": 94.89,
+      "rss_end_mb": 97.06,
+      "rss_delta_mb": 2.17,
+      "cpu_percent_sampled": 108.3,
+      "counters": {
+        "events_received": 1000,
+        "events_deduplicated": 0,
+        "events_matched": 1000,
+        "events_dropped": 0,
+        "commands_created": 1250,
+        "commands_dispatched": 120,
+        "commands_acknowledged": 120,
+        "commands_failed": 0,
+        "commands_rejected": 641,
+        "commands_expired": 0,
+        "current_queue_depth": 0,
+        "peak_queue_depth": 98
+      },
+      "latencies": {
+        "normalization": {
+          "count": 1000,
+          "p50_ms": 0.019,
+          "p95_ms": 0.037,
+          "p99_ms": 0.048,
+          "avg_ms": 0.021,
+          "max_ms": 0.059
+        },
+        "rule_evaluation": {
+          "count": 1000,
+          "p50_ms": 0.007,
+          "p95_ms": 0.011,
+          "p99_ms": 0.014,
+          "avg_ms": 0.007,
+          "max_ms": 0.019
+        },
+        "queue_wait": {
+          "count": 120,
+          "p50_ms": 231.844,
+          "p95_ms": 323.574,
+          "p99_ms": 338.801,
+          "avg_ms": 211.437,
+          "max_ms": 341.106
+        },
+        "command_dispatch": {
+          "count": 120,
+          "p50_ms": 6.834,
+          "p95_ms": 34.98,
+          "p99_ms": 73.702,
+          "avg_ms": 12.35,
+          "max_ms": 77.601
+        },
+        "acknowledgement": {
+          "count": 120,
+          "p50_ms": 6.802,
+          "p95_ms": 34.925,
+          "p99_ms": 73.662,
+          "avg_ms": 12.318,
+          "max_ms": 77.57
+        },
+        "end_to_end_software": {
+          "count": 120,
+          "p50_ms": 238.504,
+          "p95_ms": 330.841,
+          "p99_ms": 345.787,
+          "avg_ms": 223.89,
+          "max_ms": 348.174
+        }
+      }
+    },
+    {
+      "label": "pipeline_load_100",
+      "transport_mode": "in_process_pipeline_saturation",
+      "event_count": 100,
+      "pace_ms": 0.0,
+      "ingest_elapsed_s": 0.011,
+      "total_elapsed_s": 0.0117,
+      "ingest_throughput_eps": 9107.5,
+      "rss_start_mb": 97.25,
+      "rss_end_mb": 97.25,
+      "rss_delta_mb": 0.0,
+      "cpu_percent_sampled": 97.7,
+      "counters": {
+        "events_received": 100,
+        "events_deduplicated": 0,
+        "events_matched": 100,
+        "events_dropped": 0,
+        "commands_created": 125,
+        "commands_dispatched": 83,
+        "commands_acknowledged": 83,
+        "commands_failed": 0,
+        "commands_rejected": 0,
+        "commands_expired": 0,
+        "current_queue_depth": 0,
+        "peak_queue_depth": 21
+      },
+      "latencies": {
+        "normalization": {
+          "count": 100,
+          "p50_ms": 0.018,
+          "p95_ms": 0.035,
+          "p99_ms": 0.045,
+          "avg_ms": 0.021,
+          "max_ms": 0.051
+        },
+        "rule_evaluation": {
+          "count": 100,
+          "p50_ms": 0.007,
+          "p95_ms": 0.013,
+          "p99_ms": 0.015,
+          "avg_ms": 0.007,
+          "max_ms": 0.015
+        },
+        "queue_wait": {
+          "count": 83,
+          "p50_ms": 1.503,
+          "p95_ms": 2.715,
+          "p99_ms": 2.98,
+          "avg_ms": 1.491,
+          "max_ms": 2.98
+        },
+        "command_dispatch": {
+          "count": 83,
+          "p50_ms": 0.003,
+          "p95_ms": 0.005,
+          "p99_ms": 0.009,
+          "avg_ms": 0.003,
+          "max_ms": 0.009
+        },
+        "acknowledgement": {
+          "count": 83,
+          "p50_ms": 0.05,
+          "p95_ms": 0.05,
+          "p99_ms": 0.05,
+          "avg_ms": 0.05,
+          "max_ms": 0.05
+        },
+        "end_to_end_software": {
+          "count": 83,
+          "p50_ms": 1.566,
+          "p95_ms": 2.802,
+          "p99_ms": 3.068,
+          "avg_ms": 1.575,
+          "max_ms": 3.068
+        }
+      }
+    },
+    {
+      "label": "pipeline_load_1000",
+      "transport_mode": "in_process_pipeline_saturation",
+      "event_count": 1000,
+      "pace_ms": 0.0,
+      "ingest_elapsed_s": 0.0967,
+      "total_elapsed_s": 0.0967,
+      "ingest_throughput_eps": 10346.0,
+      "rss_start_mb": 97.27,
+      "rss_end_mb": 99.86,
+      "rss_delta_mb": 2.59,
+      "cpu_percent_sampled": 117.6,
+      "counters": {
+        "events_received": 1000,
+        "events_deduplicated": 0,
+        "events_matched": 1000,
+        "events_dropped": 0,
+        "commands_created": 1250,
+        "commands_dispatched": 201,
+        "commands_acknowledged": 201,
+        "commands_failed": 0,
+        "commands_rejected": 786,
+        "commands_expired": 0,
+        "current_queue_depth": 0,
+        "peak_queue_depth": 21
+      },
+      "latencies": {
+        "normalization": {
+          "count": 1000,
+          "p50_ms": 0.019,
+          "p95_ms": 0.034,
+          "p99_ms": 0.038,
+          "avg_ms": 0.022,
+          "max_ms": 0.061
+        },
+        "rule_evaluation": {
+          "count": 1000,
+          "p50_ms": 0.007,
+          "p95_ms": 0.012,
+          "p99_ms": 0.013,
+          "avg_ms": 0.007,
+          "max_ms": 0.016
+        },
+        "queue_wait": {
+          "count": 201,
+          "p50_ms": 1.34,
+          "p95_ms": 2.532,
+          "p99_ms": 2.77,
+          "avg_ms": 1.326,
+          "max_ms": 2.845
+        },
+        "command_dispatch": {
+          "count": 201,
+          "p50_ms": 0.003,
+          "p95_ms": 0.005,
+          "p99_ms": 0.008,
+          "avg_ms": 0.003,
+          "max_ms": 0.01
+        },
+        "acknowledgement": {
+          "count": 201,
+          "p50_ms": 0.05,
+          "p95_ms": 0.05,
+          "p99_ms": 0.05,
+          "avg_ms": 0.05,
+          "max_ms": 0.05
+        },
+        "end_to_end_software": {
+          "count": 201,
+          "p50_ms": 1.45,
+          "p95_ms": 2.66,
+          "p99_ms": 2.858,
+          "avg_ms": 1.411,
+          "max_ms": 2.932
+        }
+      }
+    },
+    {
+      "label": "pipeline_load_10000",
+      "transport_mode": "in_process_pipeline_saturation",
+      "event_count": 10000,
+      "pace_ms": 0.0,
+      "ingest_elapsed_s": 0.8939,
+      "total_elapsed_s": 0.8939,
+      "ingest_throughput_eps": 11187.5,
+      "rss_start_mb": 99.89,
+      "rss_end_mb": 105.73,
+      "rss_delta_mb": 5.84,
+      "cpu_percent_sampled": 101.7,
+      "counters": {
+        "events_received": 10000,
+        "events_deduplicated": 0,
+        "events_matched": 10000,
+        "events_dropped": 0,
+        "commands_created": 12500,
+        "commands_dispatched": 201,
+        "commands_acknowledged": 201,
+        "commands_failed": 0,
+        "commands_rejected": 12036,
+        "commands_expired": 0,
+        "current_queue_depth": 0,
+        "peak_queue_depth": 21
+      },
+      "latencies": {
+        "normalization": {
+          "count": 10000,
+          "p50_ms": 0.018,
+          "p95_ms": 0.029,
+          "p99_ms": 0.037,
+          "avg_ms": 0.019,
+          "max_ms": 0.162
+        },
+        "rule_evaluation": {
+          "count": 10000,
+          "p50_ms": 0.007,
+          "p95_ms": 0.01,
+          "p99_ms": 0.013,
+          "avg_ms": 0.007,
+          "max_ms": 0.04
+        },
+        "queue_wait": {
+          "count": 201,
+          "p50_ms": 1.247,
+          "p95_ms": 2.782,
+          "p99_ms": 65.789,
+          "avg_ms": 3.752,
+          "max_ms": 65.868
+        },
+        "command_dispatch": {
+          "count": 201,
+          "p50_ms": 0.002,
+          "p95_ms": 0.005,
+          "p99_ms": 0.008,
+          "avg_ms": 0.003,
+          "max_ms": 0.01
+        },
+        "acknowledgement": {
+          "count": 201,
+          "p50_ms": 0.05,
+          "p95_ms": 0.05,
+          "p99_ms": 0.05,
+          "avg_ms": 0.05,
+          "max_ms": 0.05
+        },
+        "end_to_end_software": {
+          "count": 201,
+          "p50_ms": 1.31,
+          "p95_ms": 2.878,
+          "p99_ms": 65.909,
+          "avg_ms": 3.831,
+          "max_ms": 65.976
+        }
+      }
+    }
+  ]
+}

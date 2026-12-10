@@ -1,0 +1,85 @@
+<mxfile host="app.diagrams.net" modified="2026-12-10T07:20:00.000Z" agent="LivePulse Engineering" version="24.7.17">
+  <diagram id="livepulse-device-sequence" name="Device Communication Sequence">
+    <mxGraphModel dx="1420" dy="860" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1360" pageHeight="860" math="0" shadow="0">
+      <root>
+        <mxCell id="0"/>
+        <mxCell id="1" parent="0"/>
+
+        <mxCell id="sq-title" value="LivePulse — Device Communication, Safe Retry &amp; Emergency Stop Sequence" style="text;html=1;align=left;verticalAlign=middle;fontFamily=IBM Plex Sans;fontSize=19;fontStyle=1;fontColor=#111827;" vertex="1" parent="1">
+          <mxGeometry x="40" y="20" width="760" height="32" as="geometry"/>
+        </mxCell>
+
+        <!-- Actor Headers -->
+        <mxCell id="a1" value="ServoChannelWorker&#xa;(CH 1..8)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e8f7ef;strokeColor=#0f7a4c;strokeWidth=1.5;fontFamily=IBM Plex Sans;fontSize=12;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="60" y="75" width="180" height="48" as="geometry"/>
+        </mxCell>
+        <mxCell id="a2" value="SafetyController" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fdecec;strokeColor=#c81e1e;strokeWidth=1.5;fontFamily=IBM Plex Sans;fontSize=12;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="320" y="75" width="170" height="48" as="geometry"/>
+        </mxCell>
+        <mxCell id="a3" value="DeviceTransport&#xa;(HTTP / WS / MQTT)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ebf3ff;strokeColor=#0f5cc0;strokeWidth=1.5;fontFamily=IBM Plex Sans;fontSize=12;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="580" y="75" width="180" height="48" as="geometry"/>
+        </mxCell>
+        <mxCell id="a4" value="Microcontroller&#xa;(Virtual MCU or Hardware)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fef4e6;strokeColor=#a65107;strokeWidth=1.5;fontFamily=IBM Plex Sans;fontSize=12;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="860" y="75" width="200" height="48" as="geometry"/>
+        </mxCell>
+        <mxCell id="a5" value="Dashboard &amp; SQLite" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f1f5f9;strokeColor=#475569;strokeWidth=1.5;fontFamily=IBM Plex Sans;fontSize=12;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="1130" y="75" width="170" height="48" as="geometry"/>
+        </mxCell>
+
+        <!-- Lifelines -->
+        <mxCell id="l1" value="" style="endArrow=none;dashed=1;html=1;strokeColor=#94a3b8;strokeWidth=1.2;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="150" y="123" as="sourcePoint"/><mxPoint x="150" y="790" as="targetPoint"/></mxGeometry></mxCell>
+        <mxCell id="l2" value="" style="endArrow=none;dashed=1;html=1;strokeColor=#94a3b8;strokeWidth=1.2;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="405" y="123" as="sourcePoint"/><mxPoint x="405" y="790" as="targetPoint"/></mxGeometry></mxCell>
+        <mxCell id="l3" value="" style="endArrow=none;dashed=1;html=1;strokeColor=#94a3b8;strokeWidth=1.2;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="670" y="123" as="sourcePoint"/><mxPoint x="670" y="790" as="targetPoint"/></mxGeometry></mxCell>
+        <mxCell id="l4" value="" style="endArrow=none;dashed=1;html=1;strokeColor=#94a3b8;strokeWidth=1.2;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="960" y="123" as="sourcePoint"/><mxPoint x="960" y="790" as="targetPoint"/></mxGeometry></mxCell>
+        <mxCell id="l5" value="" style="endArrow=none;dashed=1;html=1;strokeColor=#94a3b8;strokeWidth=1.2;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="1215" y="123" as="sourcePoint"/><mxPoint x="1215" y="790" as="targetPoint"/></mxGeometry></mxCell>
+
+        <!-- Phase 1: Heartbeat & Capability Discovery -->
+        <mxCell id="m1" value="1. Heartbeat Request (Auth Token)" style="html=1;verticalAlign=bottom;endArrow=block;strokeColor=#0f5cc0;strokeWidth=1.5;fontFamily=IBM Plex Mono;fontSize=10;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry"><mxPoint x="670" y="165" as="sourcePoint"/><mxPoint x="960" y="165" as="targetPoint"/></mxGeometry>
+        </mxCell>
+        <mxCell id="m2" value="2. Heartbeat ACK { capabilities: supports_idempotency, simulated, physical_feedback }" style="html=1;verticalAlign=bottom;endArrow=open;dashed=1;strokeColor=#a65107;strokeWidth=1.5;fontFamily=IBM Plex Mono;fontSize=10;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry"><mxPoint x="960" y="205" as="sourcePoint"/><mxPoint x="670" y="205" as="targetPoint"/></mxGeometry>
+        </mxCell>
+
+        <!-- Phase 2: Command Validation & Execution -->
+        <mxCell id="m3" value="3. validate_command() + acquire_motion_slot(ch, mA)" style="html=1;verticalAlign=bottom;endArrow=block;strokeColor=#c81e1e;strokeWidth=1.5;fontFamily=IBM Plex Mono;fontSize=10;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry"><mxPoint x="150" y="260" as="sourcePoint"/><mxPoint x="405" y="260" as="targetPoint"/></mxGeometry>
+        </mxCell>
+        <mxCell id="m4" value="4. Allowed (Slot Acquired)" style="html=1;verticalAlign=bottom;endArrow=open;dashed=1;strokeColor=#0f7a4c;strokeWidth=1.5;fontFamily=IBM Plex Mono;fontSize=10;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry"><mxPoint x="405" y="295" as="sourcePoint"/><mxPoint x="150" y="295" as="targetPoint"/></mxGeometry>
+        </mxCell>
+        <mxCell id="m5" value="5. send_command({ command_id, ch, angle, duration_ms, expires_at })" style="html=1;verticalAlign=bottom;endArrow=block;strokeColor=#0f5cc0;strokeWidth=1.5;fontFamily=IBM Plex Mono;fontSize=10;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry"><mxPoint x="150" y="340" as="sourcePoint"/><mxPoint x="670" y="340" as="targetPoint"/></mxGeometry>
+        </mxCell>
+        <mxCell id="m6" value="6. Transmit over HTTP / WebSocket / MQTT" style="html=1;verticalAlign=bottom;endArrow=block;strokeColor=#0f5cc0;strokeWidth=1.5;fontFamily=IBM Plex Mono;fontSize=10;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry"><mxPoint x="670" y="375" as="sourcePoint"/><mxPoint x="960" y="375" as="targetPoint"/></mxGeometry>
+        </mxCell>
+        <mxCell id="m7" value="7. CommandAck { command_id, status, acknowledged_angle, simulated, physically_verified }" style="html=1;verticalAlign=bottom;endArrow=open;dashed=1;strokeColor=#0f7a4c;strokeWidth=1.5;fontFamily=IBM Plex Mono;fontSize=10;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry"><mxPoint x="960" y="420" as="sourcePoint"/><mxPoint x="150" y="420" as="targetPoint"/></mxGeometry>
+        </mxCell>
+        <mxCell id="m8" value="8. release_motion_slot(ch)" style="html=1;verticalAlign=bottom;endArrow=block;strokeColor=#475569;strokeWidth=1.5;fontFamily=IBM Plex Mono;fontSize=10;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry"><mxPoint x="150" y="460" as="sourcePoint"/><mxPoint x="405" y="460" as="targetPoint"/></mxGeometry>
+        </mxCell>
+        <mxCell id="m9" value="9. Batched SQLite Write + Throttled 10Hz Telemetry Snapshot" style="html=1;verticalAlign=bottom;endArrow=block;strokeColor=#475569;strokeWidth=1.5;fontFamily=IBM Plex Mono;fontSize=10;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry"><mxPoint x="150" y="500" as="sourcePoint"/><mxPoint x="1215" y="500" as="targetPoint"/></mxGeometry>
+        </mxCell>
+
+        <!-- Phase 3: Timeout / Safe Retry Guard Box -->
+        <mxCell id="box-retry" value="Timeout / Network Error Safety Guard&#xa;IF device_supports_idempotency AND capabilities.supports_idempotency AND not expired:&#xa;   Retry with IDENTICAL command_id (bounded max_retries) → Device deduplicates if already run.&#xa;ELSE:&#xa;   FAIL immediately — NEVER blindly retry physical movement when execution outcome is unknown." style="rounded=1;whiteSpace=wrap;html=1;align=left;spacingLeft=12;fillColor=#fef4e6;strokeColor=#a65107;strokeWidth=1.5;fontFamily=IBM Plex Mono;fontSize=10.5;" vertex="1" parent="1">
+          <mxGeometry x="540" y="535" width="600" height="82" as="geometry"/>
+        </mxCell>
+
+        <!-- Phase 4: Emergency Stop -->
+        <mxCell id="m10" value="10. Operator EMERGENCY STOP → Block Admission + Clear All 8 Pending Queues" style="html=1;verticalAlign=bottom;endArrow=block;strokeColor=#c81e1e;strokeWidth=2;fontFamily=IBM Plex Mono;fontSize=10;fontStyle=1;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry"><mxPoint x="1215" y="660" as="sourcePoint"/><mxPoint x="150" y="660" as="targetPoint"/></mxGeometry>
+        </mxCell>
+        <mxCell id="m11" value="11. POST /api/v1/estop  |  WS estop  |  MQTT {prefix}/estop" style="html=1;verticalAlign=bottom;endArrow=block;strokeColor=#c81e1e;strokeWidth=2;fontFamily=IBM Plex Mono;fontSize=10;fontStyle=1;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry"><mxPoint x="670" y="705" as="sourcePoint"/><mxPoint x="960" y="705" as="targetPoint"/></mxGeometry>
+        </mxCell>
+        <mxCell id="m12" value="12. Device Stops Motion (Physical safety still requires firmware WDT + hardware cutoff)" style="html=1;verticalAlign=bottom;endArrow=open;dashed=1;strokeColor=#c81e1e;strokeWidth=1.5;fontFamily=IBM Plex Mono;fontSize=10;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry"><mxPoint x="960" y="745" as="sourcePoint"/><mxPoint x="670" y="745" as="targetPoint"/></mxGeometry>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

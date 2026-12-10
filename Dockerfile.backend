@@ -1,0 +1,19 @@
+FROM python:3.12-slim
+
+WORKDIR /app
+
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+
+COPY backend ./backend
+COPY configs ./configs
+
+ENV LIVEPULSE_HOST=0.0.0.0
+ENV LIVEPULSE_PORT=8000
+ENV LIVEPULSE_DATA_DIR=/app/data
+ENV LIVEPULSE_LOG_DIR=/app/logs
+ENV LIVEPULSE_CONFIG_PATH=/app/configs/example_config.json
+
+EXPOSE 8000
+
+CMD ["python", "-m", "backend.main"]
