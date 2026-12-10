@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { Cpu, Gauge, Info, Radio, RefreshCw } from 'lucide-react';
-import type { OverviewSnapshot } from '../types';
+import { CheckCircle2, Cpu, Gauge, Info, Radio, RefreshCw, ShieldCheck } from 'lucide-react';
+import { api } from '../api/client';
+import type { DiagnosticsReport, OverviewSnapshot } from '../types';
 
 interface OverviewPanelProps {
   snapshot: OverviewSnapshot;
@@ -18,6 +19,17 @@ export const OverviewPanel: React.FC<OverviewPanelProps> = ({
   const { connections, safety, metrics } = snapshot;
   const [username, setUsername] = useState(connections.tiktok.username || '');
   const [busy, setBusy] = useState(false);
+  const [diag, setDiag] = useState<DiagnosticsReport | null>(null);
+  const [diagBusy, setDiagBusy] = useState(false);
+
+  const runDiag = async () => {
+    setDiagBusy(true);
+    try {
+      setDiag(await api.getDiagnostics());
+    } finally {
+      setDiagBusy(false);
+    }
+  };
 
   const isLiveActive = ['connected', 'connecting', 'reconnecting', 'rate_limited', 'offline'].includes(
     connections.tiktok.state
@@ -75,13 +87,16 @@ export const OverviewPanel: React.FC<OverviewPanelProps> = ({
           </div>
         </div>
         <div className="kpi-cell">
-          <div className="kpi-label">Failed / Rejected</div>
+          <div className="kpi-label">Non-Executed / Issues</div>
           <div className="kpi-value mono">
-            {metrics.counters.commands_failed + metrics.counters.commands_rejected}
+            {metrics.counters.commands_failed +
+              metrics.counters.commands_rejected +
+              (metrics.counters.commands_execution_unknown ?? 0)}
           </div>
           <div className="kpi-meta mono">
-            failed {metrics.counters.commands_failed} · rejected {metrics.counters.commands_rejected} · exp{' '}
-            {metrics.counters.commands_expired}
+            safety {metrics.counters.commands_rejected_safety ?? 0} · queue-drop{' '}
+            {metrics.counters.commands_dropped_queue ?? 0} · fail {metrics.counters.commands_failed} ·
+            unk {metrics.counters.commands_execution_unknown ?? 0}
           </div>
         </div>
         <div className="kpi-cell">
@@ -265,6 +280,96 @@ export const OverviewPanel: React.FC<OverviewPanelProps> = ({
           ) : null}
         </section>
       </div>
+
+      <section className="panel" style={{ marginTop: 12 }}>
+        <div className="panel-header">
+          <div>
+            <h2 className="panel-title">
+              <ShieldCheck size={15} aria-hidden="true" />
+              Command Lifecycle Reconciliation &amp; Connection Diagnostics
+            </h2>
+            <p className="panel-subtitle">
+              Every created command resolves to an explicit final outcome. Run diagnostics before going live.
+            </p>
+          </div>
+          <div className="inline-actions">
+            {metrics.command_reconciliation ? (
+              <span
+                className={`tag ${
+                  metrics.command_reconciliation.reconciled ? 'tag--ok' : 'tag--err'
+                }`}
+              >
+                {metrics.command_reconciliation.reconciled
+                  ? `RECONCILED (${metrics.command_reconciliation.created} = ${metrics.command_reconciliation.accounted})`
+                  : `UNACCOUNTED: ${metrics.command_reconciliation.unaccounted}`}
+              </span>
+            ) : null}
+            <button type="button" className="btn btn--primary btn--sm" onClick={runDiag} disabled={diagBusy}>
+              <CheckCircle2 size={13} aria-hidden="true" />
+              {diagBusy ? 'Running...' : 'Run Diagnostics'}
+            </button>
+          </div>
+        </div>
+
+        {metrics.command_reconciliation ? (
+          <div className="servo-readouts" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(125px, 1fr))', marginBottom: diag ? 12 : 0 }}>
+            <div>
+              <div className="readout-label">Created</div>
+              <div className="readout-val mono">{metrics.command_reconciliation.created}</div>
+            </div>
+            <div>
+              <div className="readout-label">Acknowledged</div>
+              <div className="readout-val mono">{metrics.command_reconciliation.breakdown.acknowledged}</div>
+            </div>
+            <div>
+              <div className="readout-label">Safety Rejected</div>
+              <div className="readout-val mono">{metrics.command_reconciliation.breakdown.rejected_safety}</div>
+            </div>
+            <div>
+              <div className="readout-label">Queue Dropped</div>
+              <div className="readout-val mono">{metrics.command_reconciliation.breakdown.dropped_queue}</div>
+            </div>
+            <div>
+              <div className="readout-label">Replaced / Coalesced</div>
+              <div className="readout-val mono">
+                {metrics.command_reconciliation.breakdown.replaced} / {metrics.command_reconciliation.breakdown.coalesced}
+              </div>
+            </div>
+            <div>
+              <div className="readout-label">Expired / Cancelled</div>
+              <div className="readout-val mono">
+                {metrics.command_reconciliation.breakdown.expired} / {metrics.command_reconciliation.breakdown.cancelled}
+              </div>
+            </div>
+            <div>
+              <div className="readout-label">Failed / Unknown</div>
+              <div className="readout-val mono">
+                {metrics.command_reconciliation.breakdown.failed} / {metrics.command_reconciliation.breakdown.execution_unknown}
+              </div>
+            </div>
+          </div>
+        ) : null}
+
+        {diag ? (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+            {diag.checks.map((c) => (
+              <div
+                key={c.id}
+                className={`feedback-banner ${
+                  c.status === 'ok'
+                    ? 'feedback-banner--ok'
+                    : c.status === 'warn'
+                      ? 'feedback-banner--warn'
+                      : 'feedback-banner--err'
+                }`}
+                style={{ marginBottom: 0 }}
+              >
+                <strong>[{c.status.toUpperCase()}] {c.title}:</strong> {c.detail}
+              </div>
+            ))}
+          </div>
+        ) : null}
+      </section>
 
       <section className="panel" style={{ marginTop: 12 }}>
         <div className="panel-header">

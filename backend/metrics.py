@@ -1,4 +1,4 @@
-"""Real-time performance telemetry and latency percentile metrics."""
+"""Real-time performance telemetry, latency percentiles, and closed-form command accounting."""
 
 from __future__ import annotations
 
@@ -68,12 +68,29 @@ class RollingLatencyStats:
 
 
 class MetricsCollector:
-    """Tracks pipeline counters, stage latencies, queue depths, and process resources."""
+    """
+    Tracks pipeline counters, closed-form command lifecycle outcomes, stage latencies,
+    queue depths, and process resources.
+
+    Command Accounting Invariant:
+        commands_created == (
+            commands_acknowledged
+            + commands_rejected_safety
+            + commands_dropped_queue
+            + commands_replaced
+            + commands_coalesced
+            + commands_expired
+            + commands_failed
+            + commands_cancelled
+            + commands_execution_unknown
+            + commands_in_flight
+            + current_queue_depth
+        )
+    """
 
     def __init__(self, max_samples: int = 4096) -> None:
         self.started_at = time.time()
         self._process = psutil.Process(os.getpid())
-        # Prime cpu_percent so subsequent readings are non-blocking deltas
         try:
             self._process.cpu_percent(interval=None)
         except Exception:
@@ -82,13 +99,23 @@ class MetricsCollector:
         self.events_received: int = 0
         self.events_deduplicated: int = 0
         self.events_matched: int = 0
+        self.events_unmatched: int = 0
         self.events_dropped: int = 0
+
+        # Complete mutually-exclusive command lifecycle counters
         self.commands_created: int = 0
         self.commands_dispatched: int = 0
         self.commands_acknowledged: int = 0
-        self.commands_failed: int = 0
-        self.commands_rejected: int = 0
+        self.commands_rejected_safety: int = 0
+        self.commands_dropped_queue: int = 0
+        self.commands_replaced: int = 0
+        self.commands_coalesced: int = 0
         self.commands_expired: int = 0
+        self.commands_failed: int = 0
+        self.commands_cancelled: int = 0
+        self.commands_execution_unknown: int = 0
+        self.commands_in_flight: int = 0
+        self.duplicate_acks_ignored: int = 0
         self.peak_queue_depth: int = 0
 
         self.normalization_ms = RollingLatencyStats(max_samples=max_samples)
@@ -101,6 +128,11 @@ class MetricsCollector:
         self._last_resource_sample_ts = 0.0
         self._cached_cpu_pct = 0.0
         self._cached_rss_mb = 0.0
+
+    @property
+    def commands_rejected(self) -> int:
+        """Backward-compatible aggregate of safety rejections + queue policy drops."""
+        return self.commands_rejected_safety + self.commands_dropped_queue
 
     def observe_queue_depth(self, total_depth: int) -> None:
         if total_depth > self.peak_queue_depth:
@@ -117,7 +149,45 @@ class MetricsCollector:
             self._last_resource_sample_ts = now
         return self._cached_cpu_pct, self._cached_rss_mb
 
-    def snapshot(self, current_queue_depth: int = 0) -> dict[str, Any]:
+    def reconciliation(self, current_queue_depth: int = 0, scheduled_delayed: int = 0) -> dict[str, Any]:
+        terminal_total = (
+            self.commands_acknowledged
+            + self.commands_rejected_safety
+            + self.commands_dropped_queue
+            + self.commands_replaced
+            + self.commands_coalesced
+            + self.commands_expired
+            + self.commands_failed
+            + self.commands_cancelled
+            + self.commands_execution_unknown
+        )
+        active_total = current_queue_depth + self.commands_in_flight + scheduled_delayed
+        accounted = terminal_total + active_total
+        unaccounted = self.commands_created - accounted
+        return {
+            "created": self.commands_created,
+            "terminal_total": terminal_total,
+            "active_total": active_total,
+            "accounted": accounted,
+            "unaccounted": unaccounted,
+            "reconciled": unaccounted == 0,
+            "breakdown": {
+                "acknowledged": self.commands_acknowledged,
+                "rejected_safety": self.commands_rejected_safety,
+                "dropped_queue": self.commands_dropped_queue,
+                "replaced": self.commands_replaced,
+                "coalesced": self.commands_coalesced,
+                "expired": self.commands_expired,
+                "failed": self.commands_failed,
+                "cancelled": self.commands_cancelled,
+                "execution_unknown": self.commands_execution_unknown,
+                "in_flight": self.commands_in_flight,
+                "queued": current_queue_depth,
+                "scheduled_delayed": scheduled_delayed,
+            },
+        }
+
+    def snapshot(self, current_queue_depth: int = 0, scheduled_delayed: int = 0) -> dict[str, Any]:
         cpu_pct, rss_mb = self.sample_resources()
         return {
             "uptime_seconds": round(time.time() - self.started_at, 1),
@@ -125,16 +195,29 @@ class MetricsCollector:
                 "events_received": self.events_received,
                 "events_deduplicated": self.events_deduplicated,
                 "events_matched": self.events_matched,
+                "events_unmatched": self.events_unmatched,
                 "events_dropped": self.events_dropped,
                 "commands_created": self.commands_created,
                 "commands_dispatched": self.commands_dispatched,
                 "commands_acknowledged": self.commands_acknowledged,
-                "commands_failed": self.commands_failed,
                 "commands_rejected": self.commands_rejected,
+                "commands_rejected_safety": self.commands_rejected_safety,
+                "commands_dropped_queue": self.commands_dropped_queue,
+                "commands_replaced": self.commands_replaced,
+                "commands_coalesced": self.commands_coalesced,
                 "commands_expired": self.commands_expired,
+                "commands_failed": self.commands_failed,
+                "commands_cancelled": self.commands_cancelled,
+                "commands_execution_unknown": self.commands_execution_unknown,
+                "commands_in_flight": self.commands_in_flight,
+                "duplicate_acks_ignored": self.duplicate_acks_ignored,
                 "current_queue_depth": current_queue_depth,
                 "peak_queue_depth": self.peak_queue_depth,
             },
+            "command_reconciliation": self.reconciliation(
+                current_queue_depth=current_queue_depth,
+                scheduled_delayed=scheduled_delayed,
+            ),
             "latencies": {
                 "normalization": self.normalization_ms.summary(),
                 "rule_evaluation": self.rule_eval_ms.summary(),
@@ -153,13 +236,21 @@ class MetricsCollector:
         self.events_received = 0
         self.events_deduplicated = 0
         self.events_matched = 0
+        self.events_unmatched = 0
         self.events_dropped = 0
         self.commands_created = 0
         self.commands_dispatched = 0
         self.commands_acknowledged = 0
-        self.commands_failed = 0
-        self.commands_rejected = 0
+        self.commands_rejected_safety = 0
+        self.commands_dropped_queue = 0
+        self.commands_replaced = 0
+        self.commands_coalesced = 0
         self.commands_expired = 0
+        self.commands_failed = 0
+        self.commands_cancelled = 0
+        self.commands_execution_unknown = 0
+        self.commands_in_flight = 0
+        self.duplicate_acks_ignored = 0
         self.peak_queue_depth = 0
         for stat in (
             self.normalization_ms,

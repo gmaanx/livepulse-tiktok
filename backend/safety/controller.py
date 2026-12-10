@@ -47,9 +47,10 @@ class SafetyController:
         self._channel_cmd_times: dict[int, deque[float]] = {ch: deque() for ch in range(1, 9)}
         self._channel_last_accepted: dict[int, float] = {}
 
-        # Simultaneous movement & power budget tracking
+        # Simultaneous movement & power budget tracking with FIFO fairness queue
         self._motion_cond = asyncio.Condition()
         self._active_servos: dict[int, int] = {}  # channel -> estimated_current_ma
+        self._wait_order: deque[int] = deque()
 
     def update_config(self, config: AppConfig) -> None:
         self._safety = config.safety
@@ -79,12 +80,16 @@ class SafetyController:
         was_connected = self._device_connected
         self._device_connected = connected
         if connected and not was_connected:
-            # Record reconnect boundary so stale pre-disconnect commands are never replayed
-            self._last_reconnect_epoch = time.time()
-            logger.info(
-                "Device connected; stale replay boundary set to %.3f",
-                self._last_reconnect_epoch,
-            )
+            self.mark_device_reconnected("device reconnected")
+
+    def mark_device_reconnected(self, reason: str = "device reconnected") -> None:
+        """Advance the stale replay boundary so pre-disconnect / pre-reboot commands never replay."""
+        self._last_reconnect_epoch = time.time()
+        logger.info(
+            "Stale replay boundary advanced to %.3f (%s)",
+            self._last_reconnect_epoch,
+            reason,
+        )
 
     async def trigger_emergency_stop(self, reason: str = "Operator triggered emergency stop") -> None:
         self._emergency_stopped = True
@@ -265,62 +270,73 @@ class SafetyController:
         deadline = time.monotonic() + max(0.05, timeout_s)
 
         async with self._motion_cond:
-            while True:
-                if self._emergency_stopped and not command.is_safe_reset:
-                    return SafetyCheckResult(
-                        allowed=False,
-                        code="emergency_stop_active",
-                        reason="Emergency stop activated while waiting for motion slot",
+            waiter_id = id(command)
+            self._wait_order.append(waiter_id)
+            try:
+                while True:
+                    if self._emergency_stopped and not command.is_safe_reset:
+                        return SafetyCheckResult(
+                            allowed=False,
+                            code="emergency_stop_active",
+                            reason="Emergency stop activated while waiting for motion slot",
+                        )
+                    if command.is_expired():
+                        return SafetyCheckResult(
+                            allowed=False,
+                            code="command_expired",
+                            reason="Command expired while waiting for simultaneous motion / power budget slot",
+                        )
+
+                    # If single servo's current exceeds entire configured power budget, reject immediately
+                    if self._safety.power_budget_enabled and current_ma > self._safety.max_power_budget_ma:
+                        return SafetyCheckResult(
+                            allowed=False,
+                            code="power_budget_exceeded",
+                            reason=(
+                                f"Channel {command.channel} estimated current ({current_ma}mA) exceeds "
+                                f"configured max_power_budget_ma ({self._safety.max_power_budget_ma}mA)"
+                            ),
+                        )
+
+                    already_active = command.channel in self._active_servos
+                    active_count = len(self._active_servos)
+                    projected_count = active_count if already_active else (active_count + 1)
+                    projected_power = self.active_power_ma + (0 if already_active else current_ma)
+
+                    within_concurrency = projected_count <= self._safety.max_simultaneous_moving_servos
+                    within_power = (
+                        (not self._safety.power_budget_enabled)
+                        or (projected_power <= self._safety.max_power_budget_ma)
+                        or (active_count == 0 and current_ma <= self._safety.max_power_budget_ma)
                     )
-                if command.is_expired():
-                    return SafetyCheckResult(
-                        allowed=False,
-                        code="command_expired",
-                        reason="Command expired while waiting for simultaneous motion / power budget slot",
-                    )
+                    # FIFO fairness: head of wait queue gets priority whenever slots open up
+                    is_fair_turn = (not self._wait_order) or (self._wait_order[0] == waiter_id) or already_active
 
-                already_active = command.channel in self._active_servos
-                active_count = len(self._active_servos)
-                projected_count = active_count if already_active else (active_count + 1)
-                projected_power = self.active_power_ma + (0 if already_active else current_ma)
+                    if within_concurrency and within_power and is_fair_turn:
+                        self._active_servos[command.channel] = current_ma
+                        return SafetyCheckResult(allowed=True)
 
-                within_concurrency = projected_count <= self._safety.max_simultaneous_moving_servos
-                within_power = (
-                    (not self._safety.power_budget_enabled)
-                    or (projected_power <= self._safety.max_power_budget_ma)
-                    or (active_count == 0 and current_ma <= self._safety.max_power_budget_ma)
-                )
-
-                if within_concurrency and within_power:
-                    self._active_servos[command.channel] = current_ma
-                    return SafetyCheckResult(allowed=True)
-
-                # If single servo's current exceeds entire configured power budget, reject immediately
-                if self._safety.power_budget_enabled and current_ma > self._safety.max_power_budget_ma:
-                    return SafetyCheckResult(
-                        allowed=False,
-                        code="power_budget_exceeded",
-                        reason=(
-                            f"Channel {command.channel} estimated current ({current_ma}mA) exceeds "
-                            f"configured max_power_budget_ma ({self._safety.max_power_budget_ma}mA)"
-                        ),
-                    )
-
-                remaining = deadline - time.monotonic()
-                if remaining <= 0:
-                    return SafetyCheckResult(
-                        allowed=False,
-                        code="motion_slot_timeout",
-                        reason=(
-                            f"Timed out waiting for simultaneous motion/power slot "
-                            f"(active={active_count}/{self._safety.max_simultaneous_moving_servos}, "
-                            f"power={self.active_power_ma}/{self._safety.max_power_budget_ma}mA)"
-                        ),
-                    )
+                    remaining = deadline - time.monotonic()
+                    if remaining <= 0:
+                        return SafetyCheckResult(
+                            allowed=False,
+                            code="motion_slot_timeout",
+                            reason=(
+                                f"Timed out waiting for simultaneous motion/power slot "
+                                f"(active={active_count}/{self._safety.max_simultaneous_moving_servos}, "
+                                f"power={self.active_power_ma}/{self._safety.max_power_budget_ma}mA)"
+                            ),
+                        )
+                    try:
+                        await asyncio.wait_for(self._motion_cond.wait(), timeout=min(remaining, 0.15))
+                    except asyncio.TimeoutError:
+                        continue
+            finally:
                 try:
-                    await asyncio.wait_for(self._motion_cond.wait(), timeout=min(remaining, 0.2))
-                except asyncio.TimeoutError:
-                    continue
+                    self._wait_order.remove(waiter_id)
+                except ValueError:
+                    pass
+                self._motion_cond.notify_all()
 
     async def release_motion_slot(self, channel: int) -> None:
         async with self._motion_cond:

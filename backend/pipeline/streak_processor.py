@@ -99,16 +99,17 @@ class GiftStreakProcessor:
     - Safely handles streak expiration and connection interruptions/reconnections.
     """
 
-    def __init__(self, config: Optional[StreakConfig] = None) -> None:
+    def __init__(self, config: Optional[StreakConfig] = None, max_active_streaks: int = 5000) -> None:
         self.config = config or StreakConfig()
+        self.max_active_streaks = max_active_streaks
         self.dedup_cache = DeduplicationCache(
             ttl_seconds=self.config.dedup_ttl_seconds,
             max_entries=self.config.dedup_max_entries,
         )
-        self._active_streaks: dict[str, ActiveStreak] = {}
+        self._active_streaks: OrderedDict[str, ActiveStreak] = OrderedDict()
         self._completed_tombstones: OrderedDict[str, CompletedStreakTombstone] = OrderedDict()
         # Tracks which (streak_key, rule_id) pairs already triggered on_threshold
-        self._threshold_fired: dict[str, set[str]] = {}
+        self._threshold_fired: OrderedDict[str, set[str]] = OrderedDict()
 
     def update_config(self, config: StreakConfig) -> None:
         self.config = config
@@ -232,6 +233,9 @@ class GiftStreakProcessor:
             self._threshold_fired.pop(streak_key, None)
 
         if active is None:
+            if len(self._active_streaks) >= self.max_active_streaks:
+                oldest_key, oldest_st = self._active_streaks.popitem(last=False)
+                self._finalize_streak(oldest_st, ts)
             active = ActiveStreak(
                 streak_key=streak_key,
                 user_id=event.user_id,
@@ -244,6 +248,8 @@ class GiftStreakProcessor:
             )
             self._active_streaks[streak_key] = active
             self._threshold_fired.setdefault(streak_key, set())
+            if len(self._threshold_fired) > 10000:
+                self._threshold_fired.popitem(last=False)
 
         prev_total = active.max_repeat_seen
 

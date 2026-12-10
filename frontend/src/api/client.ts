@@ -1,4 +1,11 @@
-import type { AppConfig, EventLogEntry, OverviewSnapshot, Rule } from '../types';
+import type {
+  AppConfig,
+  ConfigBackupItem,
+  DiagnosticsReport,
+  EventLogEntry,
+  OverviewSnapshot,
+  Rule,
+} from '../types';
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(path, {
@@ -26,11 +33,20 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 
 export const api = {
   getOverview: () => request<OverviewSnapshot>('/api/overview'),
+  getDiagnostics: () => request<DiagnosticsReport>('/api/diagnostics'),
   getConfig: () => request<AppConfig>('/api/config'),
   updateConfig: (config: AppConfig) =>
     request<AppConfig>('/api/config', { method: 'PUT', body: JSON.stringify(config) }),
   importConfig: (payload: unknown) =>
     request<AppConfig>('/api/config/import', { method: 'POST', body: JSON.stringify(payload) }),
+  listBackups: () => request<ConfigBackupItem[]>('/api/config/backups'),
+  createBackup: (label: string) =>
+    request<ConfigBackupItem>('/api/config/backups', {
+      method: 'POST',
+      body: JSON.stringify({ label }),
+    }),
+  restoreBackup: (backupId: number) =>
+    request<AppConfig>(`/api/config/restore/${backupId}`, { method: 'POST' }),
 
   connectTikTok: (username: string) =>
     request<{ status: string }>('/api/tiktok/connect', {

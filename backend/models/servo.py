@@ -25,9 +25,29 @@ class CommandStatus(str, Enum):
     ACKNOWLEDGED = "acknowledged"
     COMPLETED = "completed"
     REJECTED = "rejected"
+    DROPPED = "dropped"
+    REPLACED = "replaced"
+    COALESCED = "coalesced"
     EXPIRED = "expired"
     FAILED = "failed"
     CANCELLED = "cancelled"
+    EXECUTION_UNKNOWN = "execution_unknown"
+
+
+TERMINAL_COMMAND_STATUSES: frozenset[CommandStatus] = frozenset(
+    {
+        CommandStatus.ACKNOWLEDGED,
+        CommandStatus.COMPLETED,
+        CommandStatus.REJECTED,
+        CommandStatus.DROPPED,
+        CommandStatus.REPLACED,
+        CommandStatus.COALESCED,
+        CommandStatus.EXPIRED,
+        CommandStatus.FAILED,
+        CommandStatus.CANCELLED,
+        CommandStatus.EXECUTION_UNKNOWN,
+    }
+)
 
 
 class PositionFeedbackLevel(str, Enum):
@@ -80,7 +100,7 @@ class CommandAck(BaseModel):
     command_id: str
     channel: int = Field(..., ge=0, le=8)
     status: Literal["accepted", "completed", "duplicate", "rejected", "error"]
-    acknowledged_angle: Optional[float] = None
+    acknowledged_angle: Optional[float] = Field(default=None, ge=0.0, le=180.0)
     physically_verified: bool = Field(
         default=False,
         description="True ONLY when hardware provides independent physical position sensor feedback.",
@@ -119,4 +139,8 @@ class ChannelSnapshot(BaseModel):
     commands_dispatched: int = 0
     commands_acknowledged: int = 0
     commands_failed: int = 0
+    commands_execution_unknown: int = 0
     commands_dropped: int = 0
+    commands_replaced: int = 0
+    commands_coalesced: int = 0
+    commands_cancelled: int = 0

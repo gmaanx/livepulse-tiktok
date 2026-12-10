@@ -1,4 +1,4 @@
-"""MQTT local network transport using paho-mqtt v2 with thread-safe asyncio bridging (Windows & Linux safe)."""
+"""MQTT local network transport using paho-mqtt v2 with thread-safe asyncio bridging and strict ACK parsing."""
 
 from __future__ import annotations
 
@@ -11,13 +11,15 @@ from typing import Any, Optional
 
 import paho.mqtt.client as mqtt
 
+from backend.errors import format_transport_error
 from backend.models.config import TransportConfig
 from backend.models.servo import CommandAck, ServoCommand
 from backend.transports.base import (
-    DeviceCapabilities,
     DeviceStatus,
     DeviceTransport,
     TransportError,
+    parse_command_ack,
+    parse_heartbeat_status,
 )
 
 logger = logging.getLogger("livepulse.transport.mqtt")
@@ -33,6 +35,7 @@ class MqttDeviceTransport(DeviceTransport):
         self._connect_event: Optional[asyncio.Event] = None
         self._pending_acks: dict[str, asyncio.Future[dict[str, Any]]] = {}
         self._pending_heartbeats: dict[str, asyncio.Future[dict[str, Any]]] = {}
+        self._connect_lock = asyncio.Lock()
 
     @property
     def topic_command(self) -> str:
@@ -86,66 +89,77 @@ class MqttDeviceTransport(DeviceTransport):
         try:
             data = json.loads(msg.payload.decode("utf-8"))
         except Exception:
+            logger.warning("Ignored malformed non-JSON MQTT message on %s", msg.topic)
             return
-        if not self._loop:
+        if not isinstance(data, dict) or not self._loop:
             return
 
         if msg.topic == self.topic_ack:
             cid = str(data.get("command_id", ""))
-            self._loop.call_soon_threadsafe(self._resolve_future, self._pending_acks, cid, data)
+            self._loop.call_soon_threadsafe(self._resolve_ack_future, cid, data)
         elif msg.topic == self.topic_hb_res:
             hid = str(data.get("request_id", ""))
-            self._loop.call_soon_threadsafe(self._resolve_future, self._pending_heartbeats, hid, data)
+            self._loop.call_soon_threadsafe(self._resolve_hb_future, hid, data)
 
-    @staticmethod
-    def _resolve_future(
-        mapping: dict[str, asyncio.Future[dict[str, Any]]],
-        key: str,
-        value: dict[str, Any],
-    ) -> None:
-        fut = mapping.pop(key, None)
+    def _resolve_ack_future(self, key: str, value: dict[str, Any]) -> None:
+        fut = self._pending_acks.pop(key, None)
+        if fut and not fut.done():
+            fut.set_result(value)
+        elif key:
+            self.duplicate_acks_ignored += 1
+            logger.debug("Ignored late or duplicate MQTT ACK for command_id=%s", key)
+
+    def _resolve_hb_future(self, key: str, value: dict[str, Any]) -> None:
+        fut = self._pending_heartbeats.pop(key, None)
         if fut and not fut.done():
             fut.set_result(value)
 
     async def connect(self) -> DeviceStatus:
-        await self.disconnect()
-        self._loop = asyncio.get_running_loop()
-        self._connect_event = asyncio.Event()
+        async with self._connect_lock:
+            await self._disconnect_unlocked()
+            self._loop = asyncio.get_running_loop()
+            self._connect_event = asyncio.Event()
 
-        client_id = f"livepulse-backend-{uuid.uuid4().hex[:8]}"
-        client = mqtt.Client(
-            callback_api_version=mqtt.CallbackAPIVersion.VERSION2,
-            client_id=client_id,
-            protocol=mqtt.MQTTv311,
-        )
-        if self.config.mqtt_username:
-            client.username_pw_set(self.config.mqtt_username, self.config.mqtt_password)
-        client.on_connect = self._on_connect
-        client.on_disconnect = self._on_disconnect
-        client.on_message = self._on_message
-        self._client = client
+            client_id = f"livepulse-backend-{uuid.uuid4().hex[:8]}"
+            client = mqtt.Client(
+                callback_api_version=mqtt.CallbackAPIVersion.VERSION2,
+                client_id=client_id,
+                protocol=mqtt.MQTTv311,
+            )
+            if self.config.mqtt_username:
+                client.username_pw_set(self.config.mqtt_username, self.config.mqtt_password)
+            client.on_connect = self._on_connect
+            client.on_disconnect = self._on_disconnect
+            client.on_message = self._on_message
+            self._client = client
 
-        try:
-            client.connect_async(self.config.mqtt_host, self.config.mqtt_port, keepalive=30)
-            client.loop_start()
-            await asyncio.wait_for(
-                self._connect_event.wait(),
-                timeout=max(1.0, self.config.timeout_ms / 1000.0),
-            )
-            # Small pause so SUBACK completes before initial heartbeat
-            await asyncio.sleep(0.05)
-            return await self.heartbeat()
-        except Exception as exc:
-            await self.disconnect()
-            self._last_status = DeviceStatus(
-                connected=False,
-                protocol=self.protocol_name,
-                capabilities=self._capabilities,
-                error=f"MQTT connect failed: {exc}",
-            )
-            return self._last_status
+            try:
+                client.connect_async(self.config.mqtt_host, self.config.mqtt_port, keepalive=30)
+                client.loop_start()
+                await asyncio.wait_for(
+                    self._connect_event.wait(),
+                    timeout=max(1.0, self.config.timeout_ms / 1000.0),
+                )
+                await asyncio.sleep(0.05)
+            except Exception as exc:
+                await self._disconnect_unlocked()
+                self._last_status = DeviceStatus(
+                    connected=False,
+                    protocol=self.protocol_name,
+                    capabilities=self._capabilities,
+                    error=(
+                        f"Cannot connect to MQTT broker at {self.config.mqtt_host}:{self.config.mqtt_port} "
+                        f"({exc}). Verify Mosquitto or local MQTT broker is running."
+                    ),
+                )
+                return self._last_status
+        return await self.heartbeat()
 
     async def disconnect(self) -> None:
+        async with self._connect_lock:
+            await self._disconnect_unlocked()
+
+    async def _disconnect_unlocked(self) -> None:
         self._connected = False
         self._last_status.connected = False
         if self._client is not None:
@@ -155,11 +169,27 @@ class MqttDeviceTransport(DeviceTransport):
             except Exception:
                 pass
             self._client = None
-        for mapping in (self._pending_acks, self._pending_heartbeats):
-            for fut in list(mapping.values()):
-                if not fut.done():
-                    fut.set_exception(TransportError("MQTT transport disconnected", code="mqtt_disconnected"))
-            mapping.clear()
+        for fut in list(self._pending_acks.values()):
+            if not fut.done():
+                fut.set_exception(
+                    TransportError(
+                        "MQTT transport disconnected while awaiting ACK; execution status is UNKNOWN.",
+                        code="mqtt_disconnected",
+                        outcome_unknown=True,
+                        disconnected=True,
+                    )
+                )
+        self._pending_acks.clear()
+        for fut in list(self._pending_heartbeats.values()):
+            if not fut.done():
+                fut.set_exception(
+                    TransportError(
+                        "MQTT transport disconnected",
+                        code="mqtt_disconnected",
+                        disconnected=True,
+                    )
+                )
+        self._pending_heartbeats.clear()
 
     async def heartbeat(self) -> DeviceStatus:
         if not self._connected or self._client is None:
@@ -167,7 +197,7 @@ class MqttDeviceTransport(DeviceTransport):
                 connected=False,
                 protocol=self.protocol_name,
                 capabilities=self._capabilities,
-                error="MQTT client not connected to broker",
+                error=f"MQTT client not connected to broker at {self.config.mqtt_host}:{self.config.mqtt_port}.",
             )
             return self._last_status
 
@@ -185,31 +215,14 @@ class MqttDeviceTransport(DeviceTransport):
             self._client.publish(self.topic_hb_req, json.dumps(payload), qos=0)
             data = await asyncio.wait_for(fut, timeout=self.config.timeout_ms / 1000.0)
             latency_ms = round((time.perf_counter() - t0) * 1000.0, 3)
-            caps_raw = data.get("capabilities", {})
-            caps = DeviceCapabilities(
-                supports_ack=bool(caps_raw.get("supports_ack", True)),
-                supports_heartbeat=bool(caps_raw.get("supports_heartbeat", True)),
-                supports_idempotency=bool(caps_raw.get("supports_idempotency", False)),
-                supports_emergency_stop=bool(caps_raw.get("supports_emergency_stop", False)),
-                supports_physical_feedback=bool(caps_raw.get("supports_physical_feedback", False)),
-                channels=int(caps_raw.get("channels", 8)),
-                firmware_version=str(data.get("firmware_version", "unknown")),
-                simulated=bool(data.get("simulated", False)),
+            caps, status = parse_heartbeat_status(
+                data,
+                protocol=self.protocol_name,
+                latency_ms=latency_ms,
+                default_device_id="mqtt-device",
             )
             self._capabilities = caps
-            self._last_status = DeviceStatus(
-                connected=True,
-                simulated=caps.simulated,
-                device_id=str(data.get("device_id", "mqtt-device")),
-                protocol=self.protocol_name,
-                firmware_version=caps.firmware_version,
-                emergency_stopped=bool(data.get("emergency_stopped", False)),
-                uptime_seconds=float(data.get("uptime_seconds", 0.0)),
-                last_heartbeat_at=time.time(),
-                heartbeat_latency_ms=latency_ms,
-                capabilities=caps,
-                error=None,
-            )
+            self._last_status = status
             return self._last_status
         except Exception as exc:
             self._pending_heartbeats.pop(req_id, None)
@@ -217,13 +230,22 @@ class MqttDeviceTransport(DeviceTransport):
                 connected=False,
                 protocol=self.protocol_name,
                 capabilities=self._capabilities,
-                error=f"MQTT device heartbeat timeout/error: {exc}",
+                error=(
+                    f"No MQTT heartbeat reply on '{self.topic_hb_res}' within {self.config.timeout_ms} ms. "
+                    "Verify the microcontroller/Virtual MCU is subscribed with matching topic prefix and auth_token."
+                ),
             )
             return self._last_status
 
     async def send_command(self, command: ServoCommand) -> CommandAck:
         if not self._connected or self._client is None:
-            raise TransportError("MQTT transport not connected", retryable=False, code="mqtt_not_connected")
+            raise TransportError(
+                f"MQTT transport is not connected to {self.config.mqtt_host}:{self.config.mqtt_port}.",
+                retryable=False,
+                code="mqtt_not_connected",
+                outcome_unknown=False,
+                disconnected=True,
+            )
 
         attempt = 0
         wire = command.to_wire_payload()
@@ -235,6 +257,7 @@ class MqttDeviceTransport(DeviceTransport):
             loop = asyncio.get_running_loop()
             fut: asyncio.Future[dict[str, Any]] = loop.create_future()
             self._pending_acks[command.command_id] = fut
+            published = False
             try:
                 info = self._client.publish(
                     self.topic_command,
@@ -242,28 +265,48 @@ class MqttDeviceTransport(DeviceTransport):
                     qos=self.config.mqtt_qos,
                 )
                 if info.rc != mqtt.MQTT_ERR_SUCCESS:
-                    raise TransportError(f"MQTT publish error rc={info.rc}", retryable=True)
+                    raise TransportError(
+                        f"MQTT publish failed (rc={info.rc}).",
+                        retryable=True,
+                        outcome_unknown=False,
+                        disconnected=True,
+                    )
+                published = True
                 data = await asyncio.wait_for(fut, timeout=self.config.timeout_ms / 1000.0)
                 elapsed_ms = round((time.perf_counter() - t0) * 1000.0, 3)
-                return CommandAck(
-                    command_id=str(data.get("command_id", command.command_id)),
-                    channel=int(data.get("channel", command.channel)),
-                    status=data.get("status", "accepted"),
-                    acknowledged_angle=data.get("acknowledged_angle"),
-                    physically_verified=bool(data.get("physically_verified", False)),
-                    simulated=bool(data.get("simulated", self._capabilities.simulated)),
-                    device_timestamp=float(data.get("device_timestamp", time.time())),
-                    latency_ms=elapsed_ms,
-                    message=str(data.get("message", "")),
-                    error_code=data.get("error_code"),
+                return parse_command_ack(
+                    data,
+                    command=command,
+                    capabilities=self._capabilities,
+                    elapsed_ms=elapsed_ms,
                 )
             except Exception as exc:
                 self._pending_acks.pop(command.command_id, None)
-                if self.can_safely_retry(attempt, command):
+                retryable = getattr(exc, "retryable", True)
+                if retryable and self.can_safely_retry(attempt, command):
                     attempt += 1
                     await asyncio.sleep((self.config.retry_backoff_ms / 1000.0) * attempt)
                     continue
-                raise TransportError(str(exc), retryable=False, code="mqtt_dispatch_failed") from exc
+                is_disconnected = bool(getattr(exc, "disconnected", False) or not self._connected)
+                msg, inferred_unknown = format_transport_error(
+                    exc,
+                    protocol=self.protocol_name,
+                    host=self.config.mqtt_host,
+                    port=self.config.mqtt_port,
+                    timeout_ms=self.config.timeout_ms,
+                )
+                outcome_unknown = (
+                    exc.outcome_unknown
+                    if isinstance(exc, TransportError)
+                    else (published or inferred_unknown)
+                )
+                raise TransportError(
+                    msg,
+                    retryable=False,
+                    code=getattr(exc, "code", "mqtt_dispatch_failed"),
+                    outcome_unknown=outcome_unknown,
+                    disconnected=is_disconnected,
+                ) from exc
 
     async def send_emergency_stop(self, reason: str = "Emergency stop") -> bool:
         if not self._connected or self._client is None:

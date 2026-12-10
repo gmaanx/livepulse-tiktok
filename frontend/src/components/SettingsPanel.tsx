@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { Save } from 'lucide-react';
+import { ArchiveRestore, Save } from 'lucide-react';
 import { api } from '../api/client';
-import type { AppConfig, QueuePolicy } from '../types';
+import type { AppConfig, ConfigBackupItem, QueuePolicy } from '../types';
 
 interface SettingsPanelProps {
   config: AppConfig;
@@ -12,10 +12,43 @@ interface SettingsPanelProps {
 export const SettingsPanel: React.FC<SettingsPanelProps> = ({ config, onSaved, onNotify }) => {
   const [form, setForm] = useState<AppConfig>(structuredClone(config));
   const [saving, setSaving] = useState(false);
+  const [backups, setBackups] = useState<ConfigBackupItem[]>([]);
+  const [backupLabel, setBackupLabel] = useState('');
+
+  const refreshBackups = async () => {
+    try {
+      setBackups(await api.listBackups());
+    } catch {
+      // Ignore if backend unavailable
+    }
+  };
 
   useEffect(() => {
     setForm(structuredClone(config));
+    refreshBackups();
   }, [config]);
+
+  const handleCreateBackup = async () => {
+    try {
+      await api.createBackup(backupLabel.trim() || 'Manual operator snapshot');
+      setBackupLabel('');
+      await refreshBackups();
+      onNotify('Saved configuration backup snapshot.');
+    } catch (err) {
+      onNotify(err instanceof Error ? err.message : 'Backup failed', true);
+    }
+  };
+
+  const handleRestore = async (id: number, label: string) => {
+    try {
+      const restored = await api.restoreBackup(id);
+      onSaved(restored);
+      await refreshBackups();
+      onNotify(`Restored configuration backup #${id} (${label}).`);
+    } catch (err) {
+      onNotify(err instanceof Error ? err.message : 'Restore failed', true);
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -527,6 +560,61 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({ config, onSaved, o
             </tbody>
           </table>
         </div>
+      </fieldset>
+
+      <fieldset style={{ marginBottom: 0 }}>
+        <legend>Configuration Backups &amp; Restore ({backups.length})</legend>
+        <div className="inline-actions" style={{ marginBottom: 8 }}>
+          <input
+            type="text"
+            aria-label="Backup label"
+            value={backupLabel}
+            onChange={(e) => setBackupLabel(e.target.value)}
+            placeholder="Backup label (e.g. Before live show)"
+            style={{ minWidth: 240, padding: '5px 8px', border: '1px solid var(--border-strong)', borderRadius: 4 }}
+          />
+          <button type="button" className="btn btn--sm" onClick={handleCreateBackup}>
+            Create Backup Snapshot
+          </button>
+          <span className="field-hint">
+            Automatic backups are also saved before every settings save or JSON import.
+          </span>
+        </div>
+        {backups.length > 0 ? (
+          <div className="table-wrapper" style={{ maxBlockSize: 180 }} tabIndex={0} role="region" aria-label="Configuration backups">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th scope="col">ID</th>
+                  <th scope="col">Label</th>
+                  <th scope="col">Saved At</th>
+                  <th scope="col">Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                {backups.slice(0, 8).map((b) => (
+                  <tr key={b.id}>
+                    <td className="mono">#{b.id}</td>
+                    <td>{b.label}</td>
+                    <td className="mono">{new Date(b.created_at * 1000).toLocaleString()}</td>
+                    <td>
+                      <button
+                        type="button"
+                        className="btn btn--sm"
+                        onClick={() => handleRestore(b.id, b.label)}
+                      >
+                        <ArchiveRestore size={12} aria-hidden="true" />
+                        Restore
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <span className="field-hint">No backups stored yet.</span>
+        )}
       </fieldset>
     </form>
   );

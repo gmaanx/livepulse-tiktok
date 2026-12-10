@@ -4,8 +4,9 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
+from backend.errors import validate_host_value
 from backend.models.rules import Rule, StreakPolicy
 from backend.models.servo import QueuePolicy
 
@@ -98,6 +99,24 @@ class TransportConfig(BaseModel):
     mqtt_password: str = Field(default="")
     mqtt_topic_prefix: str = Field(default="livepulse/mcu-01", min_length=1)
     mqtt_qos: int = Field(default=1, ge=0, le=1)
+
+    @field_validator("host")
+    @classmethod
+    def check_host(cls, v: str) -> str:
+        return validate_host_value(v, "transport.host")
+
+    @field_validator("mqtt_host")
+    @classmethod
+    def check_mqtt_host(cls, v: str) -> str:
+        return validate_host_value(v, "transport.mqtt_host")
+
+    @field_validator("mqtt_topic_prefix")
+    @classmethod
+    def check_topic_prefix(cls, v: str) -> str:
+        cleaned = v.strip().strip("/")
+        if not cleaned or "#" in cleaned or "+" in cleaned or any(c.isspace() for c in cleaned):
+            raise ValueError("mqtt_topic_prefix cannot be empty or contain MQTT wildcards (+, #) or spaces.")
+        return cleaned
 
 
 class TikTokConfig(BaseModel):

@@ -65,6 +65,10 @@ class RuleEngine:
         self._gift_by_id = gift_by_id
         self._gift_by_name = gift_by_name
         self._gift_wildcards = gift_wildcards
+        active_ids = {r.id for r in rules}
+        for old_id in list(self._rule_last_fired.keys()):
+            if old_id not in active_ids:
+                self._rule_last_fired.pop(old_id, None)
         logger.debug("Reloaded rule engine with %d total rules", len(rules))
 
     @property

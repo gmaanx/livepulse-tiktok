@@ -24,6 +24,7 @@ from backend.connectors.base import (
     EventCallback,
     EventSourceConnector,
 )
+from backend.errors import format_tiktok_error
 from backend.models.config import TikTokConfig
 from backend.models.events import EventType, SourceMode
 from backend.pipeline.normalizer import EventNormalizer
@@ -335,7 +336,7 @@ class TikTokLiveConnector(EventSourceConnector):
                     self._on_interruption()
                 state, code, should_retry = self._classify_error(exc)
                 self._status.state = state
-                self._status.last_error = str(exc)
+                self._status.last_error = format_tiktok_error(code, exc, username)
                 self._status.last_error_code = code
                 logger.warning(
                     "TikTok LIVE '@%s' error [%s] (retry=%s): %s",

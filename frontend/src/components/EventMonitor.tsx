@@ -64,9 +64,9 @@ export const EventMonitor: React.FC<EventMonitorProps> = ({ liveEvents }) => {
 
   const statusTagClass = (st: string | null) => {
     if (!st) return 'tag';
-    if (['queued', 'completed', 'acknowledged', 'dispatched'].includes(st)) return 'tag tag--ok';
-    if (['duplicate', 'streaking', 'unmatched'].includes(st)) return 'tag tag--sim';
-    if (['rejected', 'failed', 'expired', 'dropped'].includes(st)) return 'tag tag--err';
+    if (['queued', 'completed', 'acknowledged', 'dispatched', 'scheduled'].includes(st)) return 'tag tag--ok';
+    if (['duplicate', 'streaking', 'unmatched', 'coalesced', 'replaced'].includes(st)) return 'tag tag--sim';
+    if (['rejected', 'failed', 'expired', 'dropped', 'cancelled', 'execution_unknown'].includes(st)) return 'tag tag--err';
     return 'tag';
   };
 
@@ -144,13 +144,20 @@ export const EventMonitor: React.FC<EventMonitorProps> = ({ liveEvents }) => {
               onChange={(e) => setStatus(e.target.value)}
             >
               <option value="">All statuses</option>
+              <option value="completed">completed</option>
+              <option value="acknowledged">acknowledged</option>
               <option value="queued">queued</option>
+              <option value="coalesced">coalesced</option>
+              <option value="replaced">replaced</option>
               <option value="streaking">streaking</option>
               <option value="duplicate">duplicate</option>
               <option value="dropped">dropped</option>
               <option value="unmatched">unmatched</option>
               <option value="rejected">rejected</option>
               <option value="expired">expired</option>
+              <option value="cancelled">cancelled</option>
+              <option value="failed">failed</option>
+              <option value="execution_unknown">execution_unknown</option>
             </select>
           </div>
           <div className="field">

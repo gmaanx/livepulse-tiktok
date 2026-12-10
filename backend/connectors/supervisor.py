@@ -47,6 +47,9 @@ class ConnectionSupervisor:
         self._hb_task: Optional[asyncio.Task[None]] = None
         self._running = False
         self._transport_lock = asyncio.Lock()
+        self._last_device_uptime_s: Optional[float] = None
+        self._device_reboot_count: int = 0
+        self.servo_manager.set_disconnect_callback(self.notify_transport_disconnected)
 
     @property
     def transport(self) -> DeviceTransport:
@@ -137,13 +140,45 @@ class ConnectionSupervisor:
             await self._notify()
             return status
 
+    def notify_transport_disconnected(self, reason: str) -> None:
+        """Immediately transition device state to disconnected on mid-flight link failure."""
+        if self.safety.device_connected:
+            logger.warning("Transport reported immediate link loss: %s", reason)
+        self._last_device_uptime_s = None
+        self.safety.set_device_connected(False)
+        self.servo_manager.set_connection_status("disconnected", simulated=self._transport.is_simulated_device)
+
     def _sync_device_status(self, status: DeviceStatus) -> None:
         was_connected = self.safety.device_connected
+
+        # Detect microcontroller reboot even if it happened between heartbeat ticks
+        reboot_detected = (
+            status.connected
+            and was_connected
+            and self._last_device_uptime_s is not None
+            and status.uptime_seconds + 0.5 < self._last_device_uptime_s
+        )
+        if reboot_detected:
+            self._device_reboot_count += 1
+            logger.warning(
+                "Microcontroller reboot detected (uptime rolled back %.2fs -> %.2fs); "
+                "clearing pending queues and advancing stale replay boundary",
+                self._last_device_uptime_s,
+                status.uptime_seconds,
+            )
+            self.servo_manager.clear_all_queues("Cancelled: microcontroller reboot detected")
+            self.safety.mark_device_reconnected("microcontroller reboot detected")
+
         self.safety.set_device_connected(status.connected)
         self.servo_manager.set_connection_status(
             "connected" if status.connected else "disconnected",
             simulated=status.simulated,
         )
+        if status.connected:
+            self._last_device_uptime_s = status.uptime_seconds
+        else:
+            self._last_device_uptime_s = None
+
         if was_connected and not status.connected:
             logger.warning("Microcontroller disconnected (%s)", status.error or "heartbeat lost")
         elif not was_connected and status.connected:

@@ -126,6 +126,50 @@ export interface SafetyStatus {
   allow_stale_replay_on_reconnect: boolean;
 }
 
+export interface DiagnosticsCheck {
+  id: string;
+  status: 'ok' | 'warn' | 'error';
+  title: string;
+  detail: string;
+}
+
+export interface DiagnosticsReport {
+  overall: 'ok' | 'warn' | 'error';
+  timestamp: number;
+  checks: DiagnosticsCheck[];
+  device: DeviceStatus;
+  command_reconciliation: CommandReconciliation;
+}
+
+export interface ConfigBackupItem {
+  id: number;
+  label: string;
+  created_at: number;
+}
+
+export interface CommandReconciliation {
+  created: number;
+  terminal_total: number;
+  active_total: number;
+  accounted: number;
+  unaccounted: number;
+  reconciled: boolean;
+  breakdown: {
+    acknowledged: number;
+    rejected_safety: number;
+    dropped_queue: number;
+    replaced: number;
+    coalesced: number;
+    expired: number;
+    failed: number;
+    cancelled: number;
+    execution_unknown: number;
+    in_flight: number;
+    queued: number;
+    scheduled_delayed: number;
+  };
+}
+
 export interface OverviewSnapshot {
   timestamp: number;
   connections: {
@@ -140,16 +184,26 @@ export interface OverviewSnapshot {
       events_received: number;
       events_deduplicated: number;
       events_matched: number;
+      events_unmatched?: number;
       events_dropped: number;
       commands_created: number;
       commands_dispatched: number;
       commands_acknowledged: number;
       commands_failed: number;
       commands_rejected: number;
+      commands_rejected_safety?: number;
+      commands_dropped_queue?: number;
+      commands_replaced?: number;
+      commands_coalesced?: number;
+      commands_cancelled?: number;
+      commands_execution_unknown?: number;
+      commands_in_flight?: number;
       commands_expired: number;
+      duplicate_acks_ignored?: number;
       current_queue_depth: number;
       peak_queue_depth: number;
     };
+    command_reconciliation?: CommandReconciliation;
     latencies: {
       normalization: LatencySummary;
       rule_evaluation: LatencySummary;
@@ -171,6 +225,7 @@ export interface OverviewSnapshot {
     dropped_writes: number;
     db_errors: number;
     memory_events: number;
+    db_size_bytes?: number;
   };
   dashboard_clients: number;
   config_notice: string;

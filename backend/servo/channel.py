@@ -1,4 +1,4 @@
-"""Independent per-channel logical servo controller with bounded queues and configurable policies."""
+"""Independent per-channel logical servo controller with bounded queues and reconciled command accounting."""
 
 from __future__ import annotations
 
@@ -25,6 +25,7 @@ logger = logging.getLogger("livepulse.servo.channel")
 
 DispatchFunc = Callable[[ServoCommand], Awaitable[CommandAck]]
 CommandEventCallback = Callable[[ServoCommand, CommandStatus, Optional[CommandAck], str], None]
+DisconnectNotifyCallback = Callable[[str], None]
 
 
 @dataclass
@@ -42,6 +43,7 @@ class ServoChannelController:
 
     Runs its own asyncio worker task so activity, holds, or errors on one servo
     do not block the other seven servo channels or the event listener.
+    Every admitted command transitions cleanly to exactly one terminal outcome.
     """
 
     def __init__(
@@ -51,12 +53,14 @@ class ServoChannelController:
         dispatch_fn: DispatchFunc,
         metrics: MetricsCollector,
         on_command_update: Optional[CommandEventCallback] = None,
+        on_transport_disconnect: Optional[DisconnectNotifyCallback] = None,
     ) -> None:
         self.config = config
         self.safety = safety
         self._dispatch_fn = dispatch_fn
         self.metrics = metrics
         self._on_command_update = on_command_update
+        self._on_transport_disconnect = on_transport_disconnect
 
         self._queue: deque[ServoCommand] = deque()
         self._wake_event = asyncio.Event()
@@ -79,7 +83,11 @@ class ServoChannelController:
         self.commands_dispatched: int = 0
         self.commands_acknowledged: int = 0
         self.commands_failed: int = 0
+        self.commands_execution_unknown: int = 0
         self.commands_dropped: int = 0
+        self.commands_replaced: int = 0
+        self.commands_coalesced: int = 0
+        self.commands_cancelled: int = 0
 
     @property
     def channel(self) -> int:
@@ -91,11 +99,11 @@ class ServoChannelController:
 
     def update_config(self, config: ServoChannelConfig) -> None:
         self.config = config
-        # Enforce bounded queue immediately if max_queue_size shrank
         while len(self._queue) > self.config.max_queue_size:
             dropped = self._queue.pop()
-            self.commands_dropped += 1
-            self._emit(dropped, CommandStatus.CANCELLED, None, "Queue resized below pending depth")
+            self.commands_cancelled += 1
+            self.metrics.commands_cancelled += 1
+            self._emit(dropped, CommandStatus.CANCELLED, None, "Cancelled: queue resized below pending depth")
 
     def set_dispatch_fn(self, dispatch_fn: DispatchFunc) -> None:
         self._dispatch_fn = dispatch_fn
@@ -132,6 +140,8 @@ class ServoChannelController:
         while self._queue:
             cmd = self._queue.popleft()
             count += 1
+            self.commands_cancelled += 1
+            self.metrics.commands_cancelled += 1
             self._emit(cmd, CommandStatus.CANCELLED, None, reason)
         self._cancel_hold_event.set()
         return count
@@ -141,7 +151,6 @@ class ServoChannelController:
         Non-blocking enqueue enforcing safety validation, bounded queue size,
         and the configured queue policy (FIFO, DROP_NEWEST, REPLACE_PENDING, COALESCE).
         """
-        # Static safety check at admission (angle, duration, E-STOP, expiry, rate/cooldown)
         check = self.safety.validate_command(
             command,
             check_cooldown=not command.is_manual,
@@ -156,7 +165,7 @@ class ServoChannelController:
             if status == CommandStatus.EXPIRED:
                 self.metrics.commands_expired += 1
             else:
-                self.metrics.commands_rejected += 1
+                self.metrics.commands_rejected_safety += 1
             self._emit(command, status, None, check.reason or "Rejected by safety controller")
             return EnqueueOutcome(accepted=False, status=status, reason=check.reason or "Rejected")
 
@@ -166,7 +175,6 @@ class ServoChannelController:
         if policy == QueuePolicy.COALESCE and self._queue and not command.is_safe_reset:
             tail = self._queue[-1]
             if not tail.is_safe_reset and not tail.is_return_step:
-                # Merge compatible pending command into existing queued entry
                 tail.target_angle = command.target_angle
                 tail.movement_duration_ms = command.movement_duration_ms
                 tail.hold_duration_ms = command.hold_duration_ms
@@ -174,21 +182,30 @@ class ServoChannelController:
                 tail.expires_at = max(tail.expires_at, command.expires_at)
                 tail.rule_id = command.rule_id or tail.rule_id
                 tail.rule_name = command.rule_name or tail.rule_name
-                self._emit(command, CommandStatus.QUEUED, None, f"Coalesced into {tail.command_id}")
+                self.commands_coalesced += 1
+                self.metrics.commands_coalesced += 1
+                self._emit(
+                    command,
+                    CommandStatus.COALESCED,
+                    None,
+                    f"Coalesced into pending command {tail.command_id}",
+                )
                 self._wake_event.set()
                 return EnqueueOutcome(
                     accepted=True,
-                    status=CommandStatus.QUEUED,
+                    status=CommandStatus.COALESCED,
                     reason=f"Coalesced with pending command {tail.command_id}",
                     coalesced=True,
                 )
 
         if policy == QueuePolicy.REPLACE_PENDING and self._queue and not command.is_safe_reset:
             replaced = self._queue.pop()
+            self.commands_replaced += 1
             self.commands_dropped += 1
+            self.metrics.commands_replaced += 1
             self._emit(
                 replaced,
-                CommandStatus.CANCELLED,
+                CommandStatus.REPLACED,
                 None,
                 f"Replaced by newer command {command.command_id}",
             )
@@ -202,13 +219,12 @@ class ServoChannelController:
                 replaced_command_id=replaced.command_id,
             )
 
-        # FIFO and DROP_NEWEST enforce strict bounded capacity
         if len(self._queue) >= max_size:
             self.commands_dropped += 1
-            self.metrics.commands_rejected += 1
-            reason = f"Channel {self.channel} queue full ({max_size}) under {policy.value} policy"
-            self._emit(command, CommandStatus.REJECTED, None, reason)
-            return EnqueueOutcome(accepted=False, status=CommandStatus.REJECTED, reason=reason)
+            self.metrics.commands_dropped_queue += 1
+            reason = f"Dropped: channel {self.channel} queue full ({max_size}) under {policy.value} policy"
+            self._emit(command, CommandStatus.DROPPED, None, reason)
+            return EnqueueOutcome(accepted=False, status=CommandStatus.DROPPED, reason=reason)
 
         self._queue.append(command)
         self._emit(command, CommandStatus.QUEUED, None, "Queued")
@@ -226,46 +242,58 @@ class ServoChannelController:
             await self._execute_command(command)
 
     async def _execute_command(self, command: ServoCommand) -> None:
-        # Measure queue wait time
-        queue_wait_ms = (time.perf_counter() - command.created_monotonic) * 1000.0
-        self.metrics.queue_wait_ms.record(queue_wait_ms)
+        self.metrics.commands_in_flight += 1
+        in_flight_released = False
+        terminal_recorded = False
+        dispatched_to_wire = False
 
-        # Re-validate safety right before dispatch (catches expiry, E-STOP, or reconnect while queued)
-        pre_check = self.safety.validate_command(
-            command,
-            check_cooldown=False,
-            check_rate_limit=False,
-        )
-        if not pre_check.allowed:
-            status = (
-                CommandStatus.EXPIRED
-                if pre_check.code in ("command_expired", "stale_pre_reconnect_command")
-                else CommandStatus.REJECTED
-            )
-            if status == CommandStatus.EXPIRED:
-                self.metrics.commands_expired += 1
-            else:
-                self.metrics.commands_rejected += 1
-            self._emit(command, status, None, pre_check.reason or "Rejected before dispatch")
-            return
-
-        # Acquire simultaneous movement + power budget slot
-        remaining_ttl = max(0.05, command.expires_at - time.time())
-        slot_res = await self.safety.acquire_motion_slot(command, timeout_s=remaining_ttl)
-        if not slot_res.allowed:
-            status = (
-                CommandStatus.EXPIRED
-                if slot_res.code == "command_expired"
-                else CommandStatus.REJECTED
-            )
-            if status == CommandStatus.EXPIRED:
-                self.metrics.commands_expired += 1
-            else:
-                self.metrics.commands_rejected += 1
-            self._emit(command, status, None, slot_res.reason or "Motion slot denied")
-            return
+        def _release_in_flight() -> None:
+            nonlocal in_flight_released
+            if not in_flight_released:
+                self.metrics.commands_in_flight = max(0, self.metrics.commands_in_flight - 1)
+                in_flight_released = True
 
         try:
+            queue_wait_ms = (time.perf_counter() - command.created_monotonic) * 1000.0
+            self.metrics.queue_wait_ms.record(queue_wait_ms)
+
+            pre_check = self.safety.validate_command(
+                command,
+                check_cooldown=False,
+                check_rate_limit=False,
+            )
+            if not pre_check.allowed:
+                status = (
+                    CommandStatus.EXPIRED
+                    if pre_check.code in ("command_expired", "stale_pre_reconnect_command")
+                    else CommandStatus.REJECTED
+                )
+                if status == CommandStatus.EXPIRED:
+                    self.metrics.commands_expired += 1
+                else:
+                    self.metrics.commands_rejected_safety += 1
+                terminal_recorded = True
+                _release_in_flight()
+                self._emit(command, status, None, pre_check.reason or "Rejected before dispatch")
+                return
+
+            remaining_ttl = max(0.05, command.expires_at - time.time())
+            slot_res = await self.safety.acquire_motion_slot(command, timeout_s=remaining_ttl)
+            if not slot_res.allowed:
+                status = (
+                    CommandStatus.EXPIRED
+                    if slot_res.code == "command_expired"
+                    else CommandStatus.REJECTED
+                )
+                if status == CommandStatus.EXPIRED:
+                    self.metrics.commands_expired += 1
+                else:
+                    self.metrics.commands_rejected_safety += 1
+                terminal_recorded = True
+                _release_in_flight()
+                self._emit(command, status, None, slot_res.reason or "Motion slot denied")
+                return
+
             self.safety.record_dispatch(command)
             self.requested_angle = command.target_angle
             if self.feedback_level == PositionFeedbackLevel.UNKNOWN:
@@ -278,6 +306,7 @@ class ServoChannelController:
             self._emit(command, CommandStatus.DISPATCHED, None, "Dispatched to transport")
 
             dispatch_start = time.perf_counter()
+            dispatched_to_wire = True
             ack = await self._dispatch_fn(command)
             dispatch_elapsed_ms = (time.perf_counter() - dispatch_start) * 1000.0
             self.metrics.dispatch_ms.record(dispatch_elapsed_ms)
@@ -285,6 +314,8 @@ class ServoChannelController:
             if ack.status in ("accepted", "completed", "duplicate"):
                 self.commands_acknowledged += 1
                 self.metrics.commands_acknowledged += 1
+                terminal_recorded = True
+                _release_in_flight()
                 self.metrics.ack_ms.record(ack.latency_ms if ack.latency_ms > 0 else dispatch_elapsed_ms)
                 self.simulated_device = ack.simulated
                 self.error_state = None
@@ -295,7 +326,6 @@ class ServoChannelController:
                 else:
                     self.acknowledged_angle = command.target_angle
 
-                # Strictly distinguish simulated, controller-acknowledged, and physically verified positions
                 if ack.physically_verified and not ack.simulated:
                     self.physically_verified_angle = self.acknowledged_angle
                     self.feedback_level = PositionFeedbackLevel.PHYSICALLY_VERIFIED
@@ -321,6 +351,8 @@ class ServoChannelController:
             else:
                 self.commands_failed += 1
                 self.metrics.commands_failed += 1
+                terminal_recorded = True
+                _release_in_flight()
                 self.current_command_status = CommandStatus.FAILED
                 self.error_state = ack.message or ack.error_code or "Device rejected command"
                 self._emit(command, CommandStatus.FAILED, ack, self.error_state)
@@ -329,7 +361,6 @@ class ServoChannelController:
             # Release active movement slot before waiting in static hold position
             await self.safety.release_motion_slot(self.channel)
 
-            # Optional hold + return_angle step (interruptible by E-STOP or shutdown)
             if (
                 command.return_angle is not None
                 and not command.is_return_step
@@ -343,12 +374,10 @@ class ServoChannelController:
                             self._cancel_hold_event.wait(),
                             timeout=command.hold_duration_ms / 1000.0,
                         )
-                        # Cancelled by E-STOP / queue clear / shutdown
                         return
                     except asyncio.TimeoutError:
                         pass
 
-                # Skip automatic return if E-STOP is active, shutting down, or another command already queued
                 if self._running and not self.safety.emergency_stopped and not self._queue:
                     return_cmd = ServoCommand(
                         channel=self.channel,
@@ -364,17 +393,64 @@ class ServoChannelController:
                         is_return_step=True,
                         estimated_current_ma=command.estimated_current_ma,
                     )
+                    self.metrics.commands_created += 1
                     await self._execute_command(return_cmd)
         except asyncio.CancelledError:
+            if not terminal_recorded:
+                terminal_recorded = True
+                _release_in_flight()
+                if dispatched_to_wire:
+                    self.commands_execution_unknown += 1
+                    self.metrics.commands_execution_unknown += 1
+                    self.current_command_status = CommandStatus.EXECUTION_UNKNOWN
+                    self._emit(
+                        command,
+                        CommandStatus.EXECUTION_UNKNOWN,
+                        None,
+                        "Cancelled while awaiting device acknowledgement — execution status unknown",
+                    )
+                else:
+                    self.commands_cancelled += 1
+                    self.metrics.commands_cancelled += 1
+                    self._emit(
+                        command,
+                        CommandStatus.CANCELLED,
+                        None,
+                        "Cancelled before dispatch during channel shutdown",
+                    )
             raise
         except Exception as exc:
-            self.commands_failed += 1
-            self.metrics.commands_failed += 1
-            self.current_command_status = CommandStatus.FAILED
-            self.error_state = str(exc)
-            logger.error("Servo ch %d dispatch error: %s", self.channel, exc)
-            self._emit(command, CommandStatus.FAILED, None, str(exc))
+            outcome_unknown = bool(getattr(exc, "outcome_unknown", False))
+            disconnected = bool(getattr(exc, "disconnected", False))
+            msg = str(exc).strip() or type(exc).__name__
+
+            if not terminal_recorded:
+                if outcome_unknown:
+                    self.commands_execution_unknown += 1
+                    self.metrics.commands_execution_unknown += 1
+                    self.current_command_status = CommandStatus.EXECUTION_UNKNOWN
+                    self.error_state = msg
+                    terminal_recorded = True
+                    _release_in_flight()
+                    logger.warning("Servo ch %d execution status UNKNOWN: %s", self.channel, msg)
+                    self._emit(command, CommandStatus.EXECUTION_UNKNOWN, None, msg)
+                else:
+                    self.commands_failed += 1
+                    self.metrics.commands_failed += 1
+                    self.current_command_status = CommandStatus.FAILED
+                    self.error_state = msg
+                    terminal_recorded = True
+                    _release_in_flight()
+                    logger.error("Servo ch %d dispatch error: %s", self.channel, msg)
+                    self._emit(command, CommandStatus.FAILED, None, msg)
+
+            if disconnected and self._on_transport_disconnect:
+                try:
+                    self._on_transport_disconnect(msg)
+                except Exception:
+                    pass
         finally:
+            _release_in_flight()
             await self.safety.release_motion_slot(self.channel)
 
     def _emit(
@@ -416,5 +492,9 @@ class ServoChannelController:
             commands_dispatched=self.commands_dispatched,
             commands_acknowledged=self.commands_acknowledged,
             commands_failed=self.commands_failed,
+            commands_execution_unknown=self.commands_execution_unknown,
             commands_dropped=self.commands_dropped,
+            commands_replaced=self.commands_replaced,
+            commands_coalesced=self.commands_coalesced,
+            commands_cancelled=self.commands_cancelled,
         )

@@ -3,9 +3,9 @@
 LivePulse is a production-oriented, modular Python + React application that translates real-time TikTok LIVE viewer interactions (gifts, cumulative gift streaks, likes, comments, follows, and shares) into safe, independent commands sent over a local network (`HTTP`, `WebSocket`, or `MQTT`) to a microcontroller controlling **eight independent servos**.
 
 > **Honest Scope & Status Notice**
-> - **Completed & Verified:** Full async Python backend, cumulative gift streak processor, indexed rule engine, hardware safety controller, 8 independent servo channel controllers, HTTP/WebSocket/MQTT local network adapters, standalone Virtual Microcontroller simulator, React/TypeScript operational dashboard, 33 automated tests, and 100/1,000/10,000-event local benchmarks.
-> - **Pending Client Validation:** Live connection testing against an authorized active TikTok LIVE stream and physical hardware acceptance testing against the client's microcontroller/servo rig remain explicitly marked as **pending** until hardware and an authorized stream are provided.
-> - **Unofficial API Disclosure:** TikTok LIVE ingestion uses the open-source **`TikTokLive` v7.0.1** library (Modified AGPL-3.0) with EulerStream signing. See [docs/tiktok-live-guide.md](docs/tiktok-live-guide.md) and [docs/third-party-licenses.md](docs/third-party-licenses.md).
+> - **Completed & Verified:** Full async Python backend, cumulative gift streak processor, indexed rule engine, hardware safety controller (FIFO motion slots, closed-form command accounting), 8 independent servo channel controllers, HTTP/WebSocket/MQTT local network adapters, standalone Virtual Microcontroller simulator, React/TypeScript operational dashboard (diagnostics, config backup/restore, live command lifecycle reconciliation), **47 automated tests** (including 9 network chaos scenarios), reconciled 100/1,000/10,000-event local benchmarks, and a 30.25-second smoke soak run.
+> - **Pending Client Validation:** Live connection testing against an authorized active TikTok LIVE stream, physical hardware acceptance testing against the client's microcontroller/servo rig, and full 1h/8h/12h target-host soak runs remain explicitly marked as **pending** until hardware and an authorized stream are provided.
+> - **Unofficial API Disclosure:** TikTok LIVE ingestion uses the open-source **`TikTokLive` v7.0.1** library (Modified AGPL-3.0) with EulerStream signing. See [docs/tiktok-live-guide.md](docs/tiktok-live-guide.md), [docs/known-limitations.md](docs/known-limitations.md), and [docs/third-party-licenses.md](docs/third-party-licenses.md).
 
 ---
 
@@ -91,16 +91,20 @@ docker compose up --build
 ## Verified Test & Benchmark Results
 
 ### Automated Tests (`.\.venv\Scripts\pytest.exe -v`)
-- **33 / 33 tests passing** in 18.13s across normalizer, gift streaks, rule engine, safety controller, 8-servo controller, real TCP HTTP/WebSocket/MQTT transports, virtual MCU, TikTok connector error handling, E2E pipeline, and 100 / 1,000 / 10,000 event load tests.
+- **47 / 47 tests passing** in `26.76s` across normalizer, gift streaks, rule engine, safety controller, 8-servo controller, real TCP HTTP/WebSocket/MQTT transports, virtual MCU, TikTok connector error handling, E2E pipeline, 100/1k/10k load tests, **Phase 9 hardening regression tests**, and **9 network chaos scenarios**.
 
 ### Local Simulated Benchmarks (`.\.venv\Scripts\python.exe benchmarks\run_benchmarks.py`)
-*(Local loopback workloads only—not live TikTok internet or physical mechanical servo latency.)*
+*(Local loopback workloads only—not live TikTok internet or physical mechanical servo latency. Every workload asserts closed-form command reconciliation `unaccounted == 0`.)*
 
-| Workload | Events | Throughput (events/s) | Norm p50 | Rule p50 | Software E2E p50 | Software E2E p95 | Software E2E p99 | Peak Queue | RSS Delta |
+| Workload | Events | Throughput (events/s) | Norm p50 | Rule p50 | Software E2E p50 | Software E2E p95 | Software E2E p99 | Peak Queue | Unaccounted |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| Localhost WebSocket → Virtual MCU | 100 | 1,231.5 | 0.034 ms | 0.010 ms | **2.023 ms** | 11.810 ms | 13.445 ms | 3 | +0.36 MB |
-| Localhost HTTP → Virtual MCU | 100 | 311.3 | 0.043 ms | 0.013 ms | **17.780 ms** | 33.900 ms | 41.396 ms | 5 | +1.26 MB |
-| Pipeline Saturation Load | 10,000 | **11,187.5** | 0.018 ms | 0.007 ms | **1.310 ms** | 2.878 ms | 65.909 ms | 21 | +5.84 MB |
+| Localhost WebSocket → Virtual MCU | 100 | 1,303.3 | 0.031 ms | 0.010 ms | **1.968 ms** | 18.067 ms | 19.289 ms | 6 | **0** |
+| Localhost HTTP → Virtual MCU | 100 | 287.7 | 0.050 ms | 0.015 ms | **18.947 ms** | 34.570 ms | 41.542 ms | 5 | **0** |
+| Pipeline Saturation Load | 10,000 | **11,020.9** | 0.018 ms | 0.006 ms | **1.379 ms** | 2.354 ms | 2.501 ms | 21 | **0** |
+
+### Soak Harness (`.\.venv\Scripts\python.exe benchmarks\run_soak.py`)
+- **30.25s Smoke Soak Verified:** `458` events, `379` created / `369` acknowledged / `0` unaccounted, `91.09 → 92.72 MB` RSS, `3.22%` avg CPU, `308 KB` SQLite DB (`0` DB errors), `2/2` injected disconnect recoveries.
+- **Extended Presets Ready:** `--preset 1h`, `--preset 8h`, and `--preset 12h` (run on target operator host before multi-hour shows).
 
 ---
 
@@ -111,8 +115,8 @@ livepulse-tiktok/
 ├── backend/         # FastAPI app, models, pipeline, safety, 8-servo manager, transports, connectors, SQLite
 ├── frontend/        # React + TypeScript + Vite compact engineering dashboard
 ├── simulator/       # Standalone Virtual Microcontroller (HTTP/WS/MQTT) + local MQTT 3.1.1 broker
-├── tests/           # 33 unit, integration, E2E, and 100/1k/10k load tests
-├── benchmarks/      # Reproducible benchmark script and measured JSON results
+├── tests/           # 47 unit, integration, E2E, hardening, network chaos, and 100/1k/10k load tests
+├── benchmarks/      # Reproducible benchmark & soak (smoke/1h/8h/12h) runners and JSON results
 ├── configs/         # Clearly labeled example configuration & Mosquitto config
 ├── docs/            # Installation, protocol spec, safety, benchmarks, handover, traceability, draw.io diagrams
 ├── scripts/         # Windows PowerShell & batch setup/start scripts
@@ -125,6 +129,10 @@ livepulse-tiktok/
 
 ## Documentation Index
 
+- **[Production Readiness Audit (Phase 9)](docs/production-readiness-audit.md)**
+- **[First-Time Operator Setup Checklist](docs/client-setup-checklist.md)**
+- **[Hardware Compatibility & Reference Firmware Templates](docs/hardware-compatibility.md)**
+- **[Known Limitations & Unresolved Dependencies](docs/known-limitations.md)**
 - [Installation Guide](docs/installation-guide.md)
 - [Quick-Start Guide](docs/quick-start-guide.md)
 - [Configuration Reference](docs/configuration-reference.md)
@@ -134,7 +142,7 @@ livepulse-tiktok/
 - [Hardware Safety & Limitations](docs/safety-limitations.md)
 - [Troubleshooting Guide](docs/troubleshooting-guide.md)
 - [Testing Instructions](docs/testing-instructions.md)
-- [Benchmark Report](docs/benchmark-report.md)
+- [Benchmark & Soak Test Report](docs/benchmark-report.md)
 - [Requirement Traceability Matrix](docs/requirement-traceability.md)
 - [Client Handover Checklist](docs/client-handover-checklist.md)
 - [Third-Party Licenses & Unofficial API Disclosure](docs/third-party-licenses.md)

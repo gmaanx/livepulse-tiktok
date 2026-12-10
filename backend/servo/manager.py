@@ -12,7 +12,13 @@ from backend.models.config import AppConfig
 from backend.models.events import SourceMode
 from backend.models.servo import ChannelSnapshot, CommandAck, CommandStatus, ServoCommand
 from backend.safety.controller import SafetyController
-from backend.servo.channel import CommandEventCallback, DispatchFunc, EnqueueOutcome, ServoChannelController
+from backend.servo.channel import (
+    CommandEventCallback,
+    DisconnectNotifyCallback,
+    DispatchFunc,
+    EnqueueOutcome,
+    ServoChannelController,
+)
 
 logger = logging.getLogger("livepulse.servo.manager")
 
@@ -27,6 +33,7 @@ class EightServoManager:
         dispatch_fn: DispatchFunc,
         metrics: MetricsCollector,
         on_command_update: Optional[CommandEventCallback] = None,
+        on_transport_disconnect: Optional[DisconnectNotifyCallback] = None,
     ) -> None:
         self._config = config
         self.safety = safety
@@ -41,6 +48,7 @@ class EightServoManager:
                 dispatch_fn=dispatch_fn,
                 metrics=metrics,
                 on_command_update=on_command_update,
+                on_transport_disconnect=on_transport_disconnect,
             )
 
     async def start(self) -> None:
@@ -70,15 +78,23 @@ class EightServoManager:
         if status != "connected" and self._config.safety.clear_queues_on_disconnect:
             self.clear_all_queues("Cleared pending commands on device disconnect")
 
-    def submit(self, command: ServoCommand) -> EnqueueOutcome:
+    def set_disconnect_callback(self, cb: Optional[DisconnectNotifyCallback]) -> None:
+        for ch in self._channels.values():
+            ch._on_transport_disconnect = cb
+
+    def submit(self, command: ServoCommand, *, already_counted: bool = False) -> EnqueueOutcome:
         controller = self._channels.get(command.channel)
         if controller is None:
+            if not already_counted:
+                self.metrics.commands_created += 1
+            self.metrics.commands_rejected_safety += 1
             return EnqueueOutcome(
                 accepted=False,
                 status=CommandStatus.REJECTED,
                 reason=f"Invalid channel {command.channel}",
             )
-        self.metrics.commands_created += 1
+        if not already_counted:
+            self.metrics.commands_created += 1
         outcome = controller.enqueue(command)
         self.metrics.observe_queue_depth(self.total_queue_depth())
         return outcome
@@ -149,11 +165,12 @@ class EightServoManager:
         return self._channels[channel]
 
     async def wait_idle(self, timeout_s: float = 5.0) -> bool:
-        """Helper used by tests and benchmarks to wait until queues drain."""
+        """Helper used by tests and benchmarks to wait until queues and in-flight dispatches drain."""
         deadline = time.monotonic() + timeout_s
         while time.monotonic() < deadline:
             if (
                 self.total_queue_depth() == 0
+                and self.metrics.commands_in_flight == 0
                 and not self.safety.active_moving_channels
             ):
                 return True

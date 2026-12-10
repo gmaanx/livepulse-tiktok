@@ -203,7 +203,13 @@ async def run_workload(
             total_elapsed_s = time.perf_counter() - t0
             cpu_pct = round(proc.cpu_percent(interval=None), 2)
             rss_end_mb = round(proc.memory_info().rss / (1024 * 1024), 2)
-            snap = coord.metrics.snapshot(current_queue_depth=coord.servo_manager.total_queue_depth())
+            snap = coord.metrics.snapshot(
+                current_queue_depth=coord.servo_manager.total_queue_depth(),
+                scheduled_delayed=coord._scheduled_delayed_count,
+            )
+            recon = snap["command_reconciliation"]
+            if not recon["reconciled"]:
+                raise RuntimeError(f"Benchmark {label} failed command accounting reconciliation: {recon}")
             return {
                 "label": label,
                 "transport_mode": f"real_localhost_{transport_protocol}_to_virtual_mcu"
@@ -219,6 +225,7 @@ async def run_workload(
                 "rss_delta_mb": round(rss_end_mb - rss_start_mb, 2),
                 "cpu_percent_sampled": cpu_pct,
                 "counters": snap["counters"],
+                "command_reconciliation": recon,
                 "latencies": snap["latencies"],
             }
         finally:
@@ -302,8 +309,13 @@ async def main() -> None:
         e2e = w["latencies"]["end_to_end_software"]
         norm = w["latencies"]["normalization"]
         rule = w["latencies"]["rule_evaluation"]
+        rec = w["command_reconciliation"]
         print(
             f"[{w['label']}] events={w['event_count']} eps={w['ingest_throughput_eps']} "
+            f"created={rec['created']} ack={rec['breakdown']['acknowledged']} "
+            f"safety_rej={rec['breakdown']['rejected_safety']} drop={rec['breakdown']['dropped_queue']} "
+            f"repl={rec['breakdown']['replaced']} coal={rec['breakdown']['coalesced']} "
+            f"unacct={rec['unaccounted']} "
             f"norm_p50={norm['p50_ms']}ms rule_p50={rule['p50_ms']}ms "
             f"e2e_p50={e2e['p50_ms']}ms e2e_p95={e2e['p95_ms']}ms e2e_p99={e2e['p99_ms']}ms "
             f"peak_q={w['counters']['peak_queue_depth']} rss_delta={w['rss_delta_mb']}MB"

@@ -8,6 +8,7 @@ import httpx
 from fastapi import APIRouter, HTTPException, Query, Request, WebSocket, WebSocketDisconnect
 from pydantic import BaseModel, Field
 
+from backend.errors import is_local_or_private_host
 from backend.models.config import AppConfig
 from backend.models.rules import Rule
 from backend.pipeline.coordinator import PipelineCoordinator
@@ -75,22 +76,36 @@ class SimulatorFaultRequest(BaseModel):
     reset_all: bool = False
 
 
-# --- Health & Overview ---
+class ConfigBackupRequest(BaseModel):
+    label: str = Field(default="Manual operator backup", min_length=1, max_length=120)
+
+
+# --- Health, Overview & Diagnostics ---
 
 @router.get("/api/health")
 async def health(request: Request) -> dict[str, Any]:
     coord = _coord(request)
+    recon = coord.metrics.reconciliation(
+        current_queue_depth=coord.servo_manager.total_queue_depth(),
+        scheduled_delayed=coord._scheduled_delayed_count,
+    )
     return {
         "status": "ok",
         "mode": coord.supervisor.active_mode.value,
         "device_connected": coord.supervisor.transport.is_connected,
         "emergency_stopped": coord.safety.emergency_stopped,
+        "commands_reconciled": recon["reconciled"],
     }
 
 
 @router.get("/api/overview")
 async def get_overview(request: Request) -> dict[str, Any]:
     return _coord(request).full_snapshot()
+
+
+@router.get("/api/diagnostics")
+async def get_diagnostics(request: Request) -> dict[str, Any]:
+    return await _coord(request).run_diagnostics()
 
 
 # --- Live TikTok & Device Connection ---
@@ -232,18 +247,21 @@ async def test_rule(body: RuleTestRequest, request: Request) -> dict[str, Any]:
     return _coord(request).dry_run_rule(body.rule, body.sample_event)
 
 
-# --- Configuration & Settings (Hot Reload + Import/Export) ---
+# --- Configuration, Backup & Restore (Hot Reload + Secret Masking) ---
 
 @router.get("/api/config")
-async def get_config(request: Request) -> dict[str, Any]:
-    return _coord(request).config_manager.export_json()
+async def get_config(
+    request: Request,
+    include_secrets: bool = Query(default=False),
+) -> dict[str, Any]:
+    return _coord(request).config_manager.export_json(include_secrets=include_secrets)
 
 
 @router.put("/api/config")
 async def update_config(body: AppConfig, request: Request) -> dict[str, Any]:
     try:
-        updated = await _coord(request).config_manager.update_config(body)
-        return updated.model_dump(mode="json")
+        await _coord(request).config_manager.update_config(body)
+        return _coord(request).config_manager.export_json(include_secrets=False)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
@@ -251,8 +269,30 @@ async def update_config(body: AppConfig, request: Request) -> dict[str, Any]:
 @router.post("/api/config/import")
 async def import_config(payload: dict[str, Any], request: Request) -> dict[str, Any]:
     try:
-        updated = await _coord(request).config_manager.replace_from_dict(payload)
-        return updated.model_dump(mode="json")
+        await _coord(request).config_manager.replace_from_dict(payload)
+        return _coord(request).config_manager.export_json(include_secrets=False)
+    except Exception as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.get("/api/config/backups")
+async def list_config_backups(request: Request) -> list[dict[str, Any]]:
+    return await _coord(request).config_manager.list_backups()
+
+
+@router.post("/api/config/backups")
+async def create_config_backup(body: ConfigBackupRequest, request: Request) -> dict[str, Any]:
+    backup_id = await _coord(request).config_manager.create_backup(body.label)
+    return {"id": backup_id, "label": body.label}
+
+
+@router.post("/api/config/restore/{backup_id}")
+async def restore_config_backup(backup_id: int, request: Request) -> dict[str, Any]:
+    try:
+        await _coord(request).config_manager.restore_backup(backup_id)
+        return _coord(request).config_manager.export_json(include_secrets=False)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
     except Exception as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
@@ -356,9 +396,14 @@ async def sim_duplicate(body: SimDuplicateRequest, request: Request) -> dict[str
 
 @router.post("/api/sim/mcu-faults")
 async def proxy_virtual_mcu_faults(body: SimulatorFaultRequest, request: Request) -> dict[str, Any]:
-    """Convenience proxy forwarding fault-injection controls to the Virtual MCU over HTTP."""
+    """Convenience proxy forwarding fault-injection controls to a local-network Virtual MCU only."""
     coord = _coord(request)
     tcfg = coord.config_manager.config.transport
+    if not is_local_or_private_host(tcfg.host):
+        raise HTTPException(
+            status_code=403,
+            detail=f"Fault-injection proxy is restricted to loopback/LAN hosts (blocked host: {tcfg.host}).",
+        )
     url = f"http://{tcfg.host}:{tcfg.port}/api/v1/sim/faults"
     headers = {"X-LivePulse-Token": tcfg.auth_token} if tcfg.auth_token else {}
     try:
@@ -369,7 +414,10 @@ async def proxy_virtual_mcu_faults(body: SimulatorFaultRequest, request: Request
     except Exception as exc:
         raise HTTPException(
             status_code=502,
-            detail=f"Could not reach Virtual MCU fault-injection API at {url}: {exc}",
+            detail=(
+                f"Could not reach Virtual MCU fault-injection API at {url}. "
+                f"Verify the Virtual Microcontroller simulator is running on port {tcfg.port} ({exc})."
+            ),
         ) from exc
 
 

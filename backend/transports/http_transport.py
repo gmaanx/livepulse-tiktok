@@ -1,4 +1,4 @@
-"""HTTP local network transport with connection pooling, auth, heartbeat, and idempotency-gated retries."""
+"""HTTP local network transport with connection pooling, strict response validation, and safe retries."""
 
 from __future__ import annotations
 
@@ -9,13 +9,15 @@ from typing import Optional
 
 import httpx
 
+from backend.errors import format_transport_error
 from backend.models.config import TransportConfig
 from backend.models.servo import CommandAck, ServoCommand
 from backend.transports.base import (
-    DeviceCapabilities,
     DeviceStatus,
     DeviceTransport,
     TransportError,
+    parse_command_ack,
+    parse_heartbeat_status,
 )
 
 logger = logging.getLogger("livepulse.transport.http")
@@ -68,50 +70,52 @@ class HttpDeviceTransport(DeviceTransport):
         try:
             resp = await client.get("/api/v1/heartbeat")
             latency_ms = round((time.perf_counter() - t0) * 1000.0, 3)
-            if resp.status_code == 401 or resp.status_code == 403:
+            if resp.status_code in (401, 403):
                 self._connected = False
                 self._last_status = DeviceStatus(
                     connected=False,
                     protocol=self.protocol_name,
-                    error=f"Authentication rejected by device (HTTP {resp.status_code})",
+                    capabilities=self._capabilities,
+                    error=(
+                        f"Device authentication rejected (HTTP {resp.status_code}). "
+                        "Verify auth_token in Settings matches the microcontroller or Virtual MCU."
+                    ),
                 )
                 return self._last_status
             resp.raise_for_status()
-            data = resp.json()
-            caps_raw = data.get("capabilities", {})
-            caps = DeviceCapabilities(
-                supports_ack=bool(caps_raw.get("supports_ack", True)),
-                supports_heartbeat=bool(caps_raw.get("supports_heartbeat", True)),
-                supports_idempotency=bool(caps_raw.get("supports_idempotency", False)),
-                supports_emergency_stop=bool(caps_raw.get("supports_emergency_stop", False)),
-                supports_physical_feedback=bool(caps_raw.get("supports_physical_feedback", False)),
-                channels=int(caps_raw.get("channels", 8)),
-                firmware_version=str(data.get("firmware_version", "unknown")),
-                simulated=bool(data.get("simulated", False)),
+            try:
+                data = resp.json()
+            except ValueError as exc:
+                raise TransportError(
+                    f"Microcontroller heartbeat returned non-JSON body: {resp.text[:120]!r}",
+                    retryable=False,
+                    code="invalid_device_response",
+                ) from exc
+
+            caps, status = parse_heartbeat_status(
+                data,
+                protocol=self.protocol_name,
+                latency_ms=latency_ms,
+                default_device_id="http-device",
             )
             self._capabilities = caps
             self._connected = True
-            self._last_status = DeviceStatus(
-                connected=True,
-                simulated=caps.simulated,
-                device_id=str(data.get("device_id", "http-device")),
-                protocol=self.protocol_name,
-                firmware_version=caps.firmware_version,
-                emergency_stopped=bool(data.get("emergency_stopped", False)),
-                uptime_seconds=float(data.get("uptime_seconds", 0.0)),
-                last_heartbeat_at=time.time(),
-                heartbeat_latency_ms=latency_ms,
-                capabilities=caps,
-                error=None,
-            )
+            self._last_status = status
             return self._last_status
         except Exception as exc:
             self._connected = False
+            msg, _ = format_transport_error(
+                exc,
+                protocol=self.protocol_name,
+                host=self.config.host,
+                port=self.config.port,
+                timeout_ms=self.config.timeout_ms,
+            )
             self._last_status = DeviceStatus(
                 connected=False,
                 protocol=self.protocol_name,
                 capabilities=self._capabilities,
-                error=str(exc),
+                error=msg,
             )
             return self._last_status
 
@@ -128,32 +132,54 @@ class HttpDeviceTransport(DeviceTransport):
                 if resp.status_code in (401, 403):
                     self._connected = False
                     raise TransportError(
-                        f"Device authentication failed (HTTP {resp.status_code})",
+                        f"Device authentication failed (HTTP {resp.status_code}). Check auth_token in Settings.",
                         retryable=False,
                         code="auth_error",
+                        outcome_unknown=False,
+                        disconnected=True,
+                    )
+                if resp.status_code == 503:
+                    self._connected = False
+                    raise TransportError(
+                        f"Microcontroller reported unavailable (HTTP 503): {resp.text[:160]}",
+                        retryable=True,
+                        code="device_unavailable",
+                        outcome_unknown=False,
+                        disconnected=True,
                     )
                 if resp.status_code >= 500:
                     raise TransportError(
                         f"Device HTTP {resp.status_code}: {resp.text[:200]}",
                         retryable=True,
                         code=f"http_{resp.status_code}",
+                        outcome_unknown=True,
                     )
-                data = resp.json()
-                self._connected = True
-                ack = CommandAck(
-                    command_id=str(data.get("command_id", command.command_id)),
-                    channel=int(data.get("channel", command.channel)),
-                    status=data.get("status", "accepted" if resp.is_success else "rejected"),
-                    acknowledged_angle=data.get("acknowledged_angle"),
-                    physically_verified=bool(data.get("physically_verified", False)),
-                    simulated=bool(data.get("simulated", self._capabilities.simulated)),
-                    device_timestamp=float(data.get("device_timestamp", time.time())),
-                    latency_ms=elapsed_ms,
-                    message=str(data.get("message", "")),
-                    error_code=data.get("error_code"),
+                try:
+                    data = resp.json()
+                except ValueError as exc:
+                    raise TransportError(
+                        f"Microcontroller returned malformed non-JSON response (HTTP {resp.status_code}): {resp.text[:120]!r}",
+                        retryable=False,
+                        code="invalid_device_response",
+                        outcome_unknown=True,
+                    ) from exc
+
+                ack = parse_command_ack(
+                    data,
+                    command=command,
+                    capabilities=self._capabilities,
+                    elapsed_ms=elapsed_ms,
+                    http_success=resp.is_success,
                 )
+                self._connected = True
                 return ack
-            except (httpx.TimeoutException, httpx.ConnectError, httpx.NetworkError, TransportError) as exc:
+            except (
+                httpx.TimeoutException,
+                httpx.ConnectError,
+                httpx.NetworkError,
+                httpx.ProtocolError,
+                TransportError,
+            ) as exc:
                 retryable = getattr(exc, "retryable", True)
                 if retryable and self.can_safely_retry(attempt, command):
                     attempt += 1
@@ -168,9 +194,31 @@ class HttpDeviceTransport(DeviceTransport):
                     )
                     await asyncio.sleep(backoff_s)
                     continue
-                if isinstance(exc, (httpx.ConnectError, httpx.NetworkError)):
+
+                is_disconnected = bool(
+                    getattr(exc, "disconnected", False)
+                    or isinstance(exc, (httpx.ConnectError, httpx.NetworkError, httpx.ProtocolError))
+                )
+                if is_disconnected:
                     self._connected = False
-                raise TransportError(str(exc), retryable=False, code="http_dispatch_failed") from exc
+                    self._last_status.connected = False
+
+                msg, outcome_unknown = format_transport_error(
+                    exc,
+                    protocol=self.protocol_name,
+                    host=self.config.host,
+                    port=self.config.port,
+                    timeout_ms=self.config.timeout_ms,
+                )
+                if isinstance(exc, TransportError):
+                    outcome_unknown = exc.outcome_unknown
+                raise TransportError(
+                    msg,
+                    retryable=False,
+                    code=getattr(exc, "code", "http_dispatch_failed"),
+                    outcome_unknown=outcome_unknown,
+                    disconnected=is_disconnected,
+                ) from exc
 
     async def send_emergency_stop(self, reason: str = "Emergency stop") -> bool:
         client = self._ensure_client()
