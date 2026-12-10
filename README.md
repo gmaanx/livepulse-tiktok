@@ -3,8 +3,8 @@
 LivePulse is a production-oriented, modular Python + React application that translates real-time TikTok LIVE viewer interactions (gifts, cumulative gift streaks, likes, comments, follows, and shares) into safe, independent commands sent over a local network (`HTTP`, `WebSocket`, or `MQTT`) to a microcontroller controlling **eight independent servos**.
 
 > **Honest Scope & Status Notice**
-> - **Completed & Verified:** Full async Python backend, cumulative gift streak processor, indexed rule engine, hardware safety controller (FIFO motion slots, closed-form command accounting), 8 independent servo channel controllers, HTTP/WebSocket/MQTT local network adapters, standalone Virtual Microcontroller simulator, React/TypeScript operational dashboard (diagnostics, config backup/restore, live command lifecycle reconciliation), **47 automated tests** (including 9 network chaos scenarios), reconciled 100/1,000/10,000-event local benchmarks, and a 30.25-second smoke soak run.
-> - **Pending Client Validation:** Live connection testing against an authorized active TikTok LIVE stream, physical hardware acceptance testing against the client's microcontroller/servo rig, and full 1h/8h/12h target-host soak runs remain explicitly marked as **pending** until hardware and an authorized stream are provided.
+> - **Completed & Verified:** Full async Python backend, cumulative gift streak processor, indexed rule engine, hardware safety controller (FIFO motion slots, closed-form command accounting), 8 independent servo channel controllers, HTTP/WebSocket/MQTT local network adapters, standalone Virtual Microcontroller simulator, React/TypeScript operational dashboard (diagnostics, config backup/restore, live command lifecycle reconciliation), **47 automated tests** (including 9 network chaos scenarios), reconciled 100/1,000/10,000-event local benchmarks, a 30.25-second smoke soak run, and a **Phase 10 passive read-only real TikTok LIVE validation** (`470.02 s` on `@caothulienquan.official`: `226` live events incl. `15` real gift packets & a 2-Rose cumulative streak, `72/72` reconciled Virtual MCU commands, `0` errors; see [docs/phase10-live-validation-report.md](docs/phase10-live-validation-report.md)).
+> - **Pending Client Validation:** Physical hardware acceptance testing against the client's microcontroller/servo rig, full 1h/8h/12h target-host soak runs, and live verification on the client's target creator account (including any `on_complete` / `on_threshold` / multi-servo gift rules not triggered organically during Phase 10) remain explicitly marked as **pending**.
 > - **Unofficial API Disclosure:** TikTok LIVE ingestion uses the open-source **`TikTokLive` v7.0.1** library (Modified AGPL-3.0) with EulerStream signing. See [docs/tiktok-live-guide.md](docs/tiktok-live-guide.md), [docs/known-limitations.md](docs/known-limitations.md), and [docs/third-party-licenses.md](docs/third-party-licenses.md).
 
 ---
@@ -129,6 +129,7 @@ livepulse-tiktok/
 
 ## Documentation Index
 
+- **[Phase 10 Real-World TikTok LIVE Validation Report](docs/phase10-live-validation-report.md)**
 - **[Production Readiness Audit (Phase 9)](docs/production-readiness-audit.md)**
 - **[First-Time Operator Setup Checklist](docs/client-setup-checklist.md)**
 - **[Hardware Compatibility & Reference Firmware Templates](docs/hardware-compatibility.md)**

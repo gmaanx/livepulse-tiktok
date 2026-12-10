@@ -1,0 +1,925 @@
+{
+  "validation_phase": "Phase 10 \u2014 Real-World Passive Read-Only TikTok LIVE Validation",
+  "generated_utc": "2026-12-10T08:38:43.050481+00:00",
+  "passive_read_only_confirmed": true,
+  "physical_hardware_connected": false,
+  "simulated_events_injected_into_live_run": 0,
+  "stream_target": {
+    "url": "https://www.tiktok.com/@caothulienquan.official/live",
+    "username": "caothulienquan.official",
+    "room_id": "7717543037160737537",
+    "connector": "TikTokLive (unofficial)",
+    "connector_version": "7.0.1",
+    "connected_at_utc": "2026-12-10T08:30:53.031167+00:00",
+    "observation_window_seconds": 470.02,
+    "first_to_last_event_span_seconds": 460.97
+  },
+  "connection_stability": {
+    "monitor_samples": 21,
+    "monitor_poll_errors": 0,
+    "tiktok_state_samples": {
+      "connected": 21
+    },
+    "max_reconnect_attempts": 0,
+    "tiktok_errors_observed": [],
+    "device_errors_observed": [],
+    "diagnostics_final_status": "warn (expected: Virtual MCU & example rules notices; 0 errors)",
+    "device_transport": "http",
+    "device_id": "virtual-mcu-8ch-01",
+    "device_simulated": true,
+    "virtual_mcu_total_commands_received": 72,
+    "virtual_mcu_duplicates_detected": 0,
+    "virtual_mcu_errors": 0,
+    "virtual_mcu_dropped": 0
+  },
+  "mode_separation_audit": {
+    "db_rows_by_source_mode": {
+      "live": 226
+    },
+    "strict_live_only": true
+  },
+  "event_summary": {
+    "total_logged_events": 226,
+    "distinct_anonymized_viewers": 77,
+    "by_event_type": {
+      "like": 134,
+      "comment": 73,
+      "gift": 15,
+      "follow": 2,
+      "connect": 1,
+      "share": 1
+    },
+    "by_event_type_and_status": [
+      {
+        "event_type": "comment",
+        "status": "unmatched",
+        "count": 67
+      },
+      {
+        "event_type": "comment",
+        "status": "duplicate",
+        "count": 6
+      },
+      {
+        "event_type": "connect",
+        "status": "unmatched",
+        "count": 1
+      },
+      {
+        "event_type": "follow",
+        "status": "completed",
+        "count": 2
+      },
+      {
+        "event_type": "gift",
+        "status": "unmatched",
+        "count": 7
+      },
+      {
+        "event_type": "gift",
+        "status": "completed",
+        "count": 6
+      },
+      {
+        "event_type": "gift",
+        "status": "streaking",
+        "count": 2
+      },
+      {
+        "event_type": "like",
+        "status": "unmatched",
+        "count": 107
+      },
+      {
+        "event_type": "like",
+        "status": "completed",
+        "count": 27
+      },
+      {
+        "event_type": "share",
+        "status": "completed",
+        "count": 1
+      }
+    ],
+    "duplicate_events": {
+      "total": 6,
+      "by_event_type": {
+        "comment": 6
+      },
+      "arrival_offsets_seconds_from_connect": [
+        0.234,
+        0.234,
+        0.234,
+        0.234,
+        0.235,
+        0.235
+      ]
+    },
+    "unmatched_reason_counts": {
+      "example-comment-trigger:comment_filter_mismatch": 67,
+      "example-like-burst:likes_below_threshold:1<15": 31,
+      "example-like-burst:likes_below_threshold:2<15": 19,
+      "example-like-burst:likes_below_threshold:3<15": 9,
+      "example-like-burst:likes_below_threshold:5<15": 9,
+      "example-like-burst:likes_below_threshold:4<15": 7,
+      "example-like-burst:likes_below_threshold:8<15": 6,
+      "example-rose-increment:policy_not_eligible:on_increment": 5,
+      "example-like-burst:likes_below_threshold:12<15": 5,
+      "example-like-burst:likes_below_threshold:6<15": 4,
+      "example-like-burst:likes_below_threshold:11<15": 4,
+      "No matching enabled rule": 3,
+      "example-like-burst:rule_cooldown_active": 3,
+      "example-like-burst:likes_below_threshold:9<15": 3,
+      "example-like-burst:likes_below_threshold:7<15": 3
+    }
+  },
+  "real_gifts_observed": {
+    "total_gift_packets": 15,
+    "unique_gift_types": 3,
+    "summary_by_gift_and_status": [
+      {
+        "gift_id": "1499230",
+        "gift_name": "Happy Twinkle",
+        "status": "streaking",
+        "event_packets": 1,
+        "quantity_sum": 1
+      },
+      {
+        "gift_id": "1499230",
+        "gift_name": "Happy Twinkle",
+        "status": "unmatched",
+        "event_packets": 1,
+        "quantity_sum": 1
+      },
+      {
+        "gift_id": "13651",
+        "gift_name": "Popular Vote",
+        "status": "streaking",
+        "event_packets": 1,
+        "quantity_sum": 1
+      },
+      {
+        "gift_id": "13651",
+        "gift_name": "Popular Vote",
+        "status": "unmatched",
+        "event_packets": 1,
+        "quantity_sum": 1
+      },
+      {
+        "gift_id": "5655",
+        "gift_name": "Rose",
+        "status": "completed",
+        "event_packets": 6,
+        "quantity_sum": 7
+      },
+      {
+        "gift_id": "5655",
+        "gift_name": "Rose",
+        "status": "unmatched",
+        "event_packets": 5,
+        "quantity_sum": 6
+      }
+    ],
+    "anonymized_timeline": [
+      {
+        "seq": 28,
+        "offset_s": 14.93,
+        "viewer_anon": "viewer_e8e3e42b",
+        "gift_id": "5655",
+        "gift_name": "Rose",
+        "quantity": 1,
+        "matched_rule": "[EXAMPLE] Rose Gift -> Servo 1",
+        "target_channel": 1,
+        "status": "completed",
+        "latency_ms": 42.667,
+        "detail": "[SIMULATED] Servo ch 1 moved to 140.0 deg"
+      },
+      {
+        "seq": 30,
+        "offset_s": 17.22,
+        "viewer_anon": "viewer_e8e3e42b",
+        "gift_id": "5655",
+        "gift_name": "Rose",
+        "quantity": 1,
+        "matched_rule": null,
+        "target_channel": null,
+        "status": "unmatched",
+        "latency_ms": 0.17,
+        "detail": "example-rose-increment:policy_not_eligible:on_increment"
+      },
+      {
+        "seq": 37,
+        "offset_s": 25.5,
+        "viewer_anon": "viewer_1b303610",
+        "gift_id": "1499230",
+        "gift_name": "Happy Twinkle",
+        "quantity": 1,
+        "matched_rule": null,
+        "target_channel": null,
+        "status": "streaking",
+        "latency_ms": 0.238,
+        "detail": "Active streak total=1 (+1)"
+      },
+      {
+        "seq": 40,
+        "offset_s": 28.81,
+        "viewer_anon": "viewer_1b303610",
+        "gift_id": "1499230",
+        "gift_name": "Happy Twinkle",
+        "quantity": 1,
+        "matched_rule": null,
+        "target_channel": null,
+        "status": "unmatched",
+        "latency_ms": 0.161,
+        "detail": "No matching enabled rule"
+      },
+      {
+        "seq": 153,
+        "offset_s": 217.27,
+        "viewer_anon": "viewer_d27035a2",
+        "gift_id": "13651",
+        "gift_name": "Popular Vote",
+        "quantity": 1,
+        "matched_rule": null,
+        "target_channel": null,
+        "status": "streaking",
+        "latency_ms": 0.102,
+        "detail": "Active streak total=1 (+1)"
+      },
+      {
+        "seq": 157,
+        "offset_s": 220.6,
+        "viewer_anon": "viewer_d27035a2",
+        "gift_id": "13651",
+        "gift_name": "Popular Vote",
+        "quantity": 1,
+        "matched_rule": null,
+        "target_channel": null,
+        "status": "unmatched",
+        "latency_ms": 0.171,
+        "detail": "No matching enabled rule"
+      },
+      {
+        "seq": 167,
+        "offset_s": 248.04,
+        "viewer_anon": "viewer_c4a9e479",
+        "gift_id": "5655",
+        "gift_name": "Rose",
+        "quantity": 1,
+        "matched_rule": "[EXAMPLE] Rose Gift -> Servo 1",
+        "target_channel": 1,
+        "status": "completed",
+        "latency_ms": 43.165,
+        "detail": "[SIMULATED] Servo ch 1 moved to 140.0 deg"
+      },
+      {
+        "seq": 168,
+        "offset_s": 248.93,
+        "viewer_anon": "viewer_c4a9e479",
+        "gift_id": "5655",
+        "gift_name": "Rose",
+        "quantity": 2,
+        "matched_rule": "[EXAMPLE] Rose Gift -> Servo 1",
+        "target_channel": 1,
+        "status": "completed",
+        "latency_ms": 43.672,
+        "detail": "[SIMULATED] Servo ch 1 moved to 140.0 deg"
+      },
+      {
+        "seq": 170,
+        "offset_s": 252.01,
+        "viewer_anon": "viewer_c4a9e479",
+        "gift_id": "5655",
+        "gift_name": "Rose",
+        "quantity": 2,
+        "matched_rule": null,
+        "target_channel": null,
+        "status": "unmatched",
+        "latency_ms": 0.24,
+        "detail": "example-rose-increment:policy_not_eligible:on_increment"
+      },
+      {
+        "seq": 178,
+        "offset_s": 261.9,
+        "viewer_anon": "viewer_b8ba307c",
+        "gift_id": "5655",
+        "gift_name": "Rose",
+        "quantity": 1,
+        "matched_rule": "[EXAMPLE] Rose Gift -> Servo 1",
+        "target_channel": 1,
+        "status": "completed",
+        "latency_ms": 40.251,
+        "detail": "[SIMULATED] Servo ch 1 moved to 140.0 deg"
+      },
+      {
+        "seq": 179,
+        "offset_s": 265.21,
+        "viewer_anon": "viewer_b8ba307c",
+        "gift_id": "5655",
+        "gift_name": "Rose",
+        "quantity": 1,
+        "matched_rule": null,
+        "target_channel": null,
+        "status": "unmatched",
+        "latency_ms": 0.225,
+        "detail": "example-rose-increment:policy_not_eligible:on_increment"
+      },
+      {
+        "seq": 204,
+        "offset_s": 376.08,
+        "viewer_anon": "viewer_06d15f51",
+        "gift_id": "5655",
+        "gift_name": "Rose",
+        "quantity": 1,
+        "matched_rule": "[EXAMPLE] Rose Gift -> Servo 1",
+        "target_channel": 1,
+        "status": "completed",
+        "latency_ms": 44.401,
+        "detail": "[SIMULATED] Servo ch 1 moved to 140.0 deg"
+      },
+      {
+        "seq": 205,
+        "offset_s": 380.06,
+        "viewer_anon": "viewer_06d15f51",
+        "gift_id": "5655",
+        "gift_name": "Rose",
+        "quantity": 1,
+        "matched_rule": null,
+        "target_channel": null,
+        "status": "unmatched",
+        "latency_ms": 0.158,
+        "detail": "example-rose-increment:policy_not_eligible:on_increment"
+      },
+      {
+        "seq": 207,
+        "offset_s": 382.44,
+        "viewer_anon": "viewer_458c56f3",
+        "gift_id": "5655",
+        "gift_name": "Rose",
+        "quantity": 1,
+        "matched_rule": "[EXAMPLE] Rose Gift -> Servo 1",
+        "target_channel": 1,
+        "status": "completed",
+        "latency_ms": 40.907,
+        "detail": "[SIMULATED] Servo ch 1 moved to 140.0 deg"
+      },
+      {
+        "seq": 208,
+        "offset_s": 385.71,
+        "viewer_anon": "viewer_458c56f3",
+        "gift_id": "5655",
+        "gift_name": "Rose",
+        "quantity": 1,
+        "matched_rule": null,
+        "target_channel": null,
+        "status": "unmatched",
+        "latency_ms": 0.135,
+        "detail": "example-rose-increment:policy_not_eligible:on_increment"
+      }
+    ]
+  },
+  "command_accounting": {
+    "reconciliation": {
+      "created": 72,
+      "terminal_total": 72,
+      "active_total": 0,
+      "accounted": 72,
+      "unaccounted": 0,
+      "reconciled": true,
+      "breakdown": {
+        "acknowledged": 72,
+        "rejected_safety": 0,
+        "dropped_queue": 0,
+        "replaced": 0,
+        "coalesced": 0,
+        "expired": 0,
+        "failed": 0,
+        "cancelled": 0,
+        "execution_unknown": 0,
+        "in_flight": 0,
+        "queued": 0,
+        "scheduled_delayed": 0
+      }
+    },
+    "max_unaccounted_across_all_samples": 0,
+    "db_command_logs_total": 72,
+    "db_command_logs_by_status": {
+      "completed": 72
+    },
+    "db_command_logs_by_channel": [
+      {
+        "channel": 1,
+        "commands": 12,
+        "min_angle": 90.0,
+        "max_angle": 140.0,
+        "avg_latency_ms": 37.111,
+        "completed": 12
+      },
+      {
+        "channel": 5,
+        "commands": 54,
+        "min_angle": 90.0,
+        "max_angle": 130.0,
+        "avg_latency_ms": 34.996,
+        "completed": 54
+      },
+      {
+        "channel": 7,
+        "commands": 4,
+        "min_angle": 90.0,
+        "max_angle": 145.0,
+        "avg_latency_ms": 33.653,
+        "completed": 4
+      },
+      {
+        "channel": 8,
+        "commands": 2,
+        "min_angle": 40.0,
+        "max_angle": 90.0,
+        "avg_latency_ms": 36.655,
+        "completed": 2
+      }
+    ],
+    "servo_channels_final": [
+      {
+        "channel": 1,
+        "label": "Servo 1 (Example: Rose Trigger)",
+        "feedback_level": "simulated_acknowledged",
+        "simulated_device": true,
+        "requested_angle": 90.0,
+        "acknowledged_angle": 90.0,
+        "dispatched": 12,
+        "acknowledged": 12,
+        "failed": 0,
+        "unknown": 0,
+        "dropped": 0,
+        "replaced": 0,
+        "coalesced": 0,
+        "cancelled": 0
+      },
+      {
+        "channel": 2,
+        "label": "Servo 2 (Example: Heart / TikTok)",
+        "feedback_level": "unknown",
+        "simulated_device": true,
+        "requested_angle": null,
+        "acknowledged_angle": null,
+        "dispatched": 0,
+        "acknowledged": 0,
+        "failed": 0,
+        "unknown": 0,
+        "dropped": 0,
+        "replaced": 0,
+        "coalesced": 0,
+        "cancelled": 0
+      },
+      {
+        "channel": 3,
+        "label": "Servo 3 (Example: Ice Cream)",
+        "feedback_level": "unknown",
+        "simulated_device": true,
+        "requested_angle": null,
+        "acknowledged_angle": null,
+        "dispatched": 0,
+        "acknowledged": 0,
+        "failed": 0,
+        "unknown": 0,
+        "dropped": 0,
+        "replaced": 0,
+        "coalesced": 0,
+        "cancelled": 0
+      },
+      {
+        "channel": 4,
+        "label": "Servo 4 (Example: Galaxy Multi)",
+        "feedback_level": "unknown",
+        "simulated_device": true,
+        "requested_angle": null,
+        "acknowledged_angle": null,
+        "dispatched": 0,
+        "acknowledged": 0,
+        "failed": 0,
+        "unknown": 0,
+        "dropped": 0,
+        "replaced": 0,
+        "coalesced": 0,
+        "cancelled": 0
+      },
+      {
+        "channel": 5,
+        "label": "Servo 5 (Example: Likes Milestone)",
+        "feedback_level": "simulated_acknowledged",
+        "simulated_device": true,
+        "requested_angle": 90.0,
+        "acknowledged_angle": 90.0,
+        "dispatched": 54,
+        "acknowledged": 54,
+        "failed": 0,
+        "unknown": 0,
+        "dropped": 0,
+        "replaced": 0,
+        "coalesced": 0,
+        "cancelled": 0
+      },
+      {
+        "channel": 6,
+        "label": "Servo 6 (Example: Comment Trigger)",
+        "feedback_level": "unknown",
+        "simulated_device": true,
+        "requested_angle": null,
+        "acknowledged_angle": null,
+        "dispatched": 0,
+        "acknowledged": 0,
+        "failed": 0,
+        "unknown": 0,
+        "dropped": 0,
+        "replaced": 0,
+        "coalesced": 0,
+        "cancelled": 0
+      },
+      {
+        "channel": 7,
+        "label": "Servo 7 (Example: Follow Trigger)",
+        "feedback_level": "simulated_acknowledged",
+        "simulated_device": true,
+        "requested_angle": 90.0,
+        "acknowledged_angle": 90.0,
+        "dispatched": 4,
+        "acknowledged": 4,
+        "failed": 0,
+        "unknown": 0,
+        "dropped": 0,
+        "replaced": 0,
+        "coalesced": 0,
+        "cancelled": 0
+      },
+      {
+        "channel": 8,
+        "label": "Servo 8 (Example: Share Trigger)",
+        "feedback_level": "simulated_acknowledged",
+        "simulated_device": true,
+        "requested_angle": 90.0,
+        "acknowledged_angle": 90.0,
+        "dispatched": 2,
+        "acknowledged": 2,
+        "failed": 0,
+        "unknown": 0,
+        "dropped": 0,
+        "replaced": 0,
+        "coalesced": 0,
+        "cancelled": 0
+      }
+    ]
+  },
+  "pipeline_latencies_ms": {
+    "normalization": {
+      "count": 226,
+      "p50_ms": 0.044,
+      "p95_ms": 0.098,
+      "p99_ms": 0.138,
+      "avg_ms": 0.047,
+      "max_ms": 0.152
+    },
+    "rule_evaluation": {
+      "count": 220,
+      "p50_ms": 0.006,
+      "p95_ms": 0.017,
+      "p99_ms": 0.028,
+      "avg_ms": 0.01,
+      "max_ms": 0.443
+    },
+    "queue_wait": {
+      "count": 72,
+      "p50_ms": 0.023,
+      "p95_ms": 0.309,
+      "p99_ms": 2.683,
+      "avg_ms": 0.151,
+      "max_ms": 2.683
+    },
+    "command_dispatch": {
+      "count": 72,
+      "p50_ms": 33.09,
+      "p95_ms": 43.577,
+      "p99_ms": 48.987,
+      "avg_ms": 35.389,
+      "max_ms": 48.987
+    },
+    "acknowledgement": {
+      "count": 72,
+      "p50_ms": 33.028,
+      "p95_ms": 43.518,
+      "p99_ms": 48.881,
+      "avg_ms": 35.32,
+      "max_ms": 48.881
+    },
+    "end_to_end_software": {
+      "count": 36,
+      "p50_ms": 38.605,
+      "p95_ms": 43.994,
+      "p99_ms": 44.401,
+      "avg_ms": 38.009,
+      "max_ms": 44.401
+    }
+  },
+  "resource_and_storage_stability": {
+    "memory_rss_mb": {
+      "start": 103.32,
+      "min": 96.98,
+      "max": 103.69,
+      "end": 97.06,
+      "delta_mb": -6.26
+    },
+    "cpu_percent": {
+      "avg": 1.16,
+      "max": 5.4
+    },
+    "sqlite_storage": {
+      "final_db_size_bytes": 411192,
+      "peak_db_size_bytes": 848080,
+      "db_errors": 0,
+      "dropped_writes": 0
+    },
+    "backend_log_audit": {
+      "total_lines": 8,
+      "info_lines": 8,
+      "warning_lines": 0,
+      "error_lines": 0,
+      "warnings_or_errors": []
+    }
+  },
+  "time_series_compact": [
+    {
+      "elapsed_s": 0.0,
+      "tt_state": "connected",
+      "events_received": 120,
+      "events_matched": 23,
+      "events_dedup": 6,
+      "commands_created": 46,
+      "commands_accounted": 46,
+      "unaccounted": 0,
+      "rss_mb": 103.32,
+      "cpu_pct": 0.8,
+      "db_bytes": 848080
+    },
+    {
+      "elapsed_s": 15.11,
+      "tt_state": "connected",
+      "events_received": 130,
+      "events_matched": 25,
+      "events_dedup": 6,
+      "commands_created": 50,
+      "commands_accounted": 50,
+      "unaccounted": 0,
+      "rss_mb": 103.44,
+      "cpu_pct": 0.2,
+      "db_bytes": 234176
+    },
+    {
+      "elapsed_s": 30.12,
+      "tt_state": "connected",
+      "events_received": 139,
+      "events_matched": 25,
+      "events_dedup": 6,
+      "commands_created": 50,
+      "commands_accounted": 50,
+      "unaccounted": 0,
+      "rss_mb": 103.53,
+      "cpu_pct": 0.4,
+      "db_bytes": 390736
+    },
+    {
+      "elapsed_s": 45.12,
+      "tt_state": "connected",
+      "events_received": 148,
+      "events_matched": 27,
+      "events_dedup": 6,
+      "commands_created": 54,
+      "commands_accounted": 54,
+      "unaccounted": 0,
+      "rss_mb": 103.58,
+      "cpu_pct": 0.8,
+      "db_bytes": 642056
+    },
+    {
+      "elapsed_s": 60.17,
+      "tt_state": "connected",
+      "events_received": 153,
+      "events_matched": 27,
+      "events_dedup": 6,
+      "commands_created": 54,
+      "commands_accounted": 54,
+      "unaccounted": 0,
+      "rss_mb": 103.68,
+      "cpu_pct": 1.1,
+      "db_bytes": 724456
+    },
+    {
+      "elapsed_s": 75.19,
+      "tt_state": "connected",
+      "events_received": 161,
+      "events_matched": 27,
+      "events_dedup": 6,
+      "commands_created": 54,
+      "commands_accounted": 54,
+      "unaccounted": 0,
+      "rss_mb": 103.69,
+      "cpu_pct": 1.0,
+      "db_bytes": 151704
+    },
+    {
+      "elapsed_s": 90.2,
+      "tt_state": "connected",
+      "events_received": 166,
+      "events_matched": 27,
+      "events_dedup": 6,
+      "commands_created": 54,
+      "commands_accounted": 54,
+      "unaccounted": 0,
+      "rss_mb": 103.02,
+      "cpu_pct": 1.8,
+      "db_bytes": 254704
+    },
+    {
+      "elapsed_s": 105.22,
+      "tt_state": "connected",
+      "events_received": 178,
+      "events_matched": 30,
+      "events_dedup": 6,
+      "commands_created": 60,
+      "commands_accounted": 60,
+      "unaccounted": 0,
+      "rss_mb": 103.31,
+      "cpu_pct": 5.4,
+      "db_bytes": 534864
+    },
+    {
+      "elapsed_s": 120.25,
+      "tt_state": "connected",
+      "events_received": 183,
+      "events_matched": 30,
+      "events_dedup": 6,
+      "commands_created": 60,
+      "commands_accounted": 60,
+      "unaccounted": 0,
+      "rss_mb": 98.81,
+      "cpu_pct": 1.7,
+      "db_bytes": 625504
+    },
+    {
+      "elapsed_s": 135.27,
+      "tt_state": "connected",
+      "events_received": 192,
+      "events_matched": 33,
+      "events_dedup": 6,
+      "commands_created": 66,
+      "commands_accounted": 66,
+      "unaccounted": 0,
+      "rss_mb": 99.07,
+      "cpu_pct": 3.3,
+      "db_bytes": 234080
+    },
+    {
+      "elapsed_s": 150.28,
+      "tt_state": "connected",
+      "events_received": 193,
+      "events_matched": 33,
+      "events_dedup": 6,
+      "commands_created": 66,
+      "commands_accounted": 66,
+      "unaccounted": 0,
+      "rss_mb": 99.1,
+      "cpu_pct": 0.6,
+      "db_bytes": 254680
+    },
+    {
+      "elapsed_s": 165.28,
+      "tt_state": "connected",
+      "events_received": 196,
+      "events_matched": 33,
+      "events_dedup": 6,
+      "commands_created": 66,
+      "commands_accounted": 66,
+      "unaccounted": 0,
+      "rss_mb": 96.98,
+      "cpu_pct": 0.5,
+      "db_bytes": 295880
+    },
+    {
+      "elapsed_s": 180.31,
+      "tt_state": "connected",
+      "events_received": 198,
+      "events_matched": 33,
+      "events_dedup": 6,
+      "commands_created": 66,
+      "commands_accounted": 66,
+      "unaccounted": 0,
+      "rss_mb": 97.0,
+      "cpu_pct": 0.3,
+      "db_bytes": 337080
+    },
+    {
+      "elapsed_s": 195.34,
+      "tt_state": "connected",
+      "events_received": 202,
+      "events_matched": 34,
+      "events_dedup": 6,
+      "commands_created": 68,
+      "commands_accounted": 68,
+      "unaccounted": 0,
+      "rss_mb": 97.0,
+      "cpu_pct": 1.2,
+      "db_bytes": 155800
+    },
+    {
+      "elapsed_s": 210.38,
+      "tt_state": "connected",
+      "events_received": 202,
+      "events_matched": 34,
+      "events_dedup": 6,
+      "commands_created": 68,
+      "commands_accounted": 68,
+      "unaccounted": 0,
+      "rss_mb": 97.0,
+      "cpu_pct": 0.8,
+      "db_bytes": 155800
+    },
+    {
+      "elapsed_s": 225.39,
+      "tt_state": "connected",
+      "events_received": 207,
+      "events_matched": 36,
+      "events_dedup": 6,
+      "commands_created": 72,
+      "commands_accounted": 72,
+      "unaccounted": 0,
+      "rss_mb": 96.99,
+      "cpu_pct": 0.5,
+      "db_bytes": 312360
+    },
+    {
+      "elapsed_s": 240.42,
+      "tt_state": "connected",
+      "events_received": 211,
+      "events_matched": 36,
+      "events_dedup": 6,
+      "commands_created": 72,
+      "commands_accounted": 72,
+      "unaccounted": 0,
+      "rss_mb": 97.0,
+      "cpu_pct": 1.2,
+      "db_bytes": 407120
+    },
+    {
+      "elapsed_s": 255.44,
+      "tt_state": "connected",
+      "events_received": 211,
+      "events_matched": 36,
+      "events_dedup": 6,
+      "commands_created": 72,
+      "commands_accounted": 72,
+      "unaccounted": 0,
+      "rss_mb": 97.01,
+      "cpu_pct": 0.5,
+      "db_bytes": 407120
+    },
+    {
+      "elapsed_s": 270.45,
+      "tt_state": "connected",
+      "events_received": 217,
+      "events_matched": 36,
+      "events_dedup": 6,
+      "commands_created": 72,
+      "commands_accounted": 72,
+      "unaccounted": 0,
+      "rss_mb": 97.02,
+      "cpu_pct": 0.8,
+      "db_bytes": 225792
+    },
+    {
+      "elapsed_s": 285.47,
+      "tt_state": "connected",
+      "events_received": 224,
+      "events_matched": 36,
+      "events_dedup": 6,
+      "commands_created": 72,
+      "commands_accounted": 72,
+      "unaccounted": 0,
+      "rss_mb": 97.03,
+      "cpu_pct": 1.1,
+      "db_bytes": 369992
+    },
+    {
+      "elapsed_s": 300.02,
+      "tt_state": "connected",
+      "events_received": 225,
+      "events_matched": 36,
+      "events_dedup": 6,
+      "commands_created": 72,
+      "commands_accounted": 72,
+      "unaccounted": 0,
+      "rss_mb": 97.06,
+      "cpu_pct": 0.4,
+      "db_bytes": 390592
+    }
+  ]
+}

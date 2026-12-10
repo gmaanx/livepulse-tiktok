@@ -14,11 +14,11 @@
 | Command Accounting & Safety Controller | **Verified (Local)** | Closed-form lifecycle reconciliation (`unaccounted == 0`) verified across unit, chaos, load, benchmark, and soak smoke runs. |
 | Local Network Transports (HTTP / WebSocket / MQTT) | **Verified (Local TCP)** | Real localhost socket tests + 9-scenario chaos suite passing; strict device response parsing and idempotency-gated retries active. |
 | Operator Dashboard, Diagnostics & Config Lifecycle | **Verified (Local)** | Secret redaction, hot-reload rollback, SQLite backups/restore, one-click diagnostics, and Windows port-conflict guards implemented. |
-| **Long-Duration Endurance (1h / 8h / 12h Soak)** | **Prepared — Full Soak Pending** | Reproducible harness (`benchmarks/run_soak.py`) verified via 30.25s smoke run; full 1h/8h/12h runs must be executed on target operator PC. |
-| **Live TikTok Broadcast Validation** | **Pending Client Stream** | Unofficial `TikTokLive` v7.0.1 compatibility verified; live broadcast soak requires an authorized active TikTok LIVE creator room. |
+| **Long-Duration Endurance (1h / 8h / 12h Soak)** | **Prepared — Full Soak Pending** | Reproducible harness (`benchmarks/run_soak.py`) verified via 30.25s smoke run + 7m 50s live passive run; full 1h/8h/12h runs must be executed on target operator PC. |
+| **Live TikTok Broadcast Validation** | **Validated (Phase 10 Passive Live)** | Genuine `470.02 s` passive read-only session on `@caothulienquan.official` (`TikTokLive` v7.0.1, Room `7717543037160737537`): `226` live events (`15` real gift packets incl. a 2-Rose cumulative streak, `134` likes, `73` comments w/ `6` handshake duplicates caught, `2` follows, `1` share), `72/72` reconciled Virtual MCU commands (`0` errors, `-6.26 MB` RSS delta). See [`docs/phase10-live-validation-report.md`](phase10-live-validation-report.md). |
 | **Physical 8-Servo Hardware Acceptance** | **Pending Client Hardware** | All network tests ran against the standalone Virtual Microcontroller. Physical wiring, PSU, firmware WDT, and hardware E-STOP must be validated on real hardware. |
 
-**Overall Verdict:** **Ready for Controlled Local Staging & Client Hardware Integration.** Not yet signed off for unattended physical production shows until the three pending external validations above (physical hardware acceptance, authorized live stream check, and target-host multi-hour soak) are completed.
+**Overall Verdict:** **Ready for Controlled Local Staging & Client Hardware Integration.** Live TikTok LIVE ingestion and local Virtual MCU routing have been verified end-to-end in Phase 10; unattended physical production sign-off still requires physical hardware acceptance and a target-host multi-hour soak run.
 
 ---
 
@@ -127,5 +127,5 @@ Executed locally via `.\.venv\Scripts\python.exe benchmarks\run_soak.py --preset
 ## 7. Unresolved Blockers Before Full Physical Production Go-Live
 
 1. **Physical Microcontroller & Servo Hardware Acceptance:** Requires the client's actual microcontroller, firmware implementing [`docs/network-protocol-spec.md`](network-protocol-spec.md), dedicated external servo PSU, hardware E-STOP cutoff, and mechanical rig verification.
-2. **Authorized Live TikTok Stream Validation:** Requires connecting LivePulse to a live, authorized public TikTok broadcast (and configuring an EulerStream API key if high connection volume triggers anonymous signing limits).
+2. **Client-Account Live Re-Verification (Optional Gift Policies):** Phase 10 validated passive live connectivity, `like`/`comment`/`follow`/`share`/`gift` ingestion, handshake deduplication, and `on_increment` + cumulative multi-packet gift streaks on `@caothulienquan.official` ([`docs/phase10-live-validation-report.md`](phase10-live-validation-report.md)). Before commercial shows, confirm the client's own creator handle, configure an EulerStream API key if needed for high uptime, and verify any client-specific `on_complete`/`on_threshold`/multi-servo rules.
 3. **Target-Host Multi-Hour Soak Test:** Run `--preset 1h` and `--preset 8h` (or `--preset 12h`) on the deployment PC to confirm zero OS-specific resource leaks before an unattended show.
